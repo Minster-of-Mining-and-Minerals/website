@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useUpdateNewsMutation } from "@/redux/api/newsApi";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, Archive, EyeOff, Send } from "lucide-react";
+import { Calendar, Archive, EyeOff, Send, MessageSquare } from "lucide-react";
 import { useState } from "react";
 import {
     fromDatetimeLocalInput,
@@ -39,6 +39,8 @@ type NewsCardProps = {
     publishedAt?: string;
     category: string;
     readingTime: (text: string) => number;
+    feedbackCount?: number;
+    pendingFeedbackCount?: number;
 };
 
 const AdminNewsCard = ({
@@ -51,6 +53,8 @@ const AdminNewsCard = ({
     category,
     tags,
     readingTime,
+    feedbackCount = 0,
+    pendingFeedbackCount = 0,
 }: NewsCardProps) => {
     return (
         <motion.div
@@ -58,11 +62,11 @@ const AdminNewsCard = ({
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5, ease: "easeOut" }}
-            className="group bg-white rounded-2xl shadow-md overflow-hidden"
+            className="group flex flex-col bg-white rounded-2xl shadow-md overflow-hidden"
         >
-            <div className="block cursor-default">
+            <div className="flex flex-1 flex-col cursor-default">
                 {/* Media */}
-                <div className="relative h-52 w-full overflow-hidden bg-gray-100">
+                <div className="relative aspect-video w-full overflow-hidden bg-gray-100">
                     <motion.div
                         whileHover={{ scale: 1.05 }}
                         className="relative h-full w-full"
@@ -111,7 +115,7 @@ const AdminNewsCard = ({
                 </div>
 
                 {/* Content */}
-                <div className="p-5">
+                <div className="flex flex-1 flex-col p-5">
                     <p className="text-xs font-semibold text-blue-600 mb-1">
                         {category} • {readingTime(excerpt)} min read
                     </p>
@@ -135,6 +139,26 @@ const AdminNewsCard = ({
                             </span>
                         ))}
                     </div>
+
+                    <Link
+                        href={`/admin/news/feedbacks/${id}`}
+                        className="mt-auto flex items-center justify-between gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 transition hover:border-[#8C6A0A] hover:bg-[#FBF6E6]"
+                    >
+                        <span className="flex items-center gap-2 font-medium">
+                            <MessageSquare className="h-4 w-4 text-[#8C6A0A]" />
+                            Feedback
+                            <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-700">
+                                {feedbackCount}
+                            </span>
+                        </span>
+                        {pendingFeedbackCount > 0 ? (
+                            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">
+                                {pendingFeedbackCount} pending
+                            </span>
+                        ) : (
+                            <span aria-hidden>→</span>
+                        )}
+                    </Link>
 
                     <div className="flex items-center justify-between border-t pt-4 mt-4">
                         <Link href={`/admin/news/${id}`} className="text-sm font-semibold text-blue-600 hover:underline flex items-center gap-1">

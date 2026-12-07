@@ -8,6 +8,8 @@ export interface Partner {
     title: string;
     description?: string;
     attachments?: {
+        partner_attachment_id?: string;
+        sort_order?: number;
         attachment: any;
         category: string;
     }[];

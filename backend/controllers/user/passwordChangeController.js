@@ -1,8 +1,10 @@
 const bcrypt = require("bcrypt");
 const { User } = require("../../models");
 
+const MIN_PASSWORD_LENGTH = 8; // same rule as password reset
+
 exports.changePassword = async (req, res) => {
-  const t = await User.sequelize.transaction();
+  let t;
   try {
     const userId = req.user.user_id;
     const { current_password, new_password, confirm_password, confirm_change } =
@@ -32,6 +34,16 @@ exports.changePassword = async (req, res) => {
         message: "New password and confirm password do not match",
       });
     }
+
+    if (typeof new_password !== "string" || new_password.length < MIN_PASSWORD_LENGTH) {
+      return res.status(400).json({
+        success: false,
+        message: `New password must be at least ${MIN_PASSWORD_LENGTH} characters`,
+      });
+    }
+
+    // Opened only after validation, so rejected requests don't hold a connection.
+    t = await User.sequelize.transaction();
 
     // Fetch user
     const user = await User.findOne({
@@ -83,7 +95,7 @@ exports.changePassword = async (req, res) => {
       message: "Password changed successfully",
     });
   } catch (error) {
-    if (!t.finished) await t.rollback();
+    if (t && !t.finished) await t.rollback();
     console.error("Change password error:", error);
     return res.status(500).json({
       success: false,

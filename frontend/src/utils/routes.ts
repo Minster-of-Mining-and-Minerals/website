@@ -11,13 +11,27 @@ export interface RouteConfig {
         onlyPermissions?: PermissionKey[];
     };
     children?: RouteConfig[];
+    /** Sidebar category; set on top-level routes only. */
+    section?: SidebarSectionId;
 }
+
+export type SidebarSectionId = "overview" | "content" | "sectors" | "engagement" | "administration";
+
+/** Sidebar categories, in display order. */
+export const SIDEBAR_SECTIONS: { id: SidebarSectionId; label: string }[] = [
+    { id: "overview", label: "Overview" },
+    { id: "content", label: "Website Content" },
+    { id: "sectors", label: "Sectors" },
+    { id: "engagement", label: "Engagement" },
+    { id: "administration", label: "Administration" },
+];
 
 export const routePermissions: RouteConfig[] = [
     // ---------------- MAIN ----------------
     {
         path: "/admin/dashboard",
         label: "Dashboard",
+        section: "overview",
         icon: "LayoutDashboard",
         permissions: {
             anyPermissions: ["DASHBOARD:VIEW"],
@@ -26,6 +40,7 @@ export const routePermissions: RouteConfig[] = [
     {
         path: "/admin/hero-section",
         label: "Hero Section",
+        section: "content",
         icon: "Image",
         permissions: {
             anyPermissions: ["HERO:READ"],
@@ -34,6 +49,7 @@ export const routePermissions: RouteConfig[] = [
     {
         path: "/admin/about",
         label: "About",
+        section: "content",
         icon: "Info",
         permissions: {
             anyPermissions: ["ABOUT:READ"],
@@ -42,6 +58,7 @@ export const routePermissions: RouteConfig[] = [
     {
         path: "/admin/services",
         label: "Services",
+        section: "content",
         icon: "Briefcase",
         permissions: {
             anyPermissions: ["SERVICES:READ"],
@@ -50,6 +67,7 @@ export const routePermissions: RouteConfig[] = [
     {
         path: "/admin/contacts",
         label: "Contacts",
+        section: "engagement",
         icon: "Phone",
         permissions: {
             anyPermissions: ["CONTACT:READ", "TENDERS:READ", "VACANCIES:READ"],
@@ -78,6 +96,7 @@ export const routePermissions: RouteConfig[] = [
     {
         path: "/admin/footer",
         label: "Footer",
+        section: "content",
         icon: "Layout",
         permissions: {
             anyPermissions: ["FOOTER:READ"],
@@ -88,6 +107,7 @@ export const routePermissions: RouteConfig[] = [
     {
         path: "/admin/users",
         label: "Users",
+        section: "administration",
         icon: "Users",
         permissions: {
             anyPermissions: ["USERS:READ", "ROLES:READ", "PERMISSIONS:READ"],
@@ -118,6 +138,7 @@ export const routePermissions: RouteConfig[] = [
     {
         path: "/admin/news",
         label: "News",
+        section: "content",
         icon: "Newspaper",
         permissions: {
             anyPermissions: ["NEWS:READ", "TAGS:READ"],
@@ -135,12 +156,6 @@ export const routePermissions: RouteConfig[] = [
                 icon: "Tag",
                 permissions: { anyPermissions: ["TAGS:READ"] },
             },
-            {
-                path: "/admin/news/feedbacks",
-                label: "News Feedbacks",
-                icon: "MessageSquare",
-                permissions: { anyPermissions: ["NEWS:READ"] },
-            },
         ],
     },
 
@@ -148,6 +163,7 @@ export const routePermissions: RouteConfig[] = [
     {
         path: "/admin/events",
         label: "Events",
+        section: "content",
         icon: "Calendar",
         permissions: {
             anyPermissions: ["EVENTS:READ", "EVENT_CATEGORIES:READ"],
@@ -172,6 +188,7 @@ export const routePermissions: RouteConfig[] = [
     {
         path: "/admin/sectors/mining",
         label: "Mining",
+        section: "sectors",
         icon: "Gem",
         permissions: {
             anyPermissions: ["MINING_SNAPSHOTS:READ", "MINING_GAMESTONES:READ", "MINING_RESOURCES:READ", "MINING_APPLICATION_PROCESSES:READ", "MINING_REGULATION_PROCESSES:READ"],
@@ -214,6 +231,7 @@ export const routePermissions: RouteConfig[] = [
     {
         path: "/admin/sectors/geothermal",
         label: "Geothermal",
+        section: "sectors",
         icon: "Thermometer",
         permissions: {
             anyPermissions: ["GEOTHERMAL_SNAPSHOTS:READ", "GEOTHERMAL_RESOURCES:READ"],
@@ -238,6 +256,7 @@ export const routePermissions: RouteConfig[] = [
     {
         path: "/admin/sectors/petroleum",
         label: "Petroleum",
+        section: "sectors",
         icon: "Droplets",
         permissions: {
             anyPermissions: ["PETROLEUM_SNAPSHOTS:READ", "PETROLEUM_PROCESSES:READ", "PETROLEUM_REGULATION_PROCESSES:READ", "PETROLEUM_RESOURCES:READ"],
@@ -274,6 +293,7 @@ export const routePermissions: RouteConfig[] = [
     {
         path: "/admin/asm",
         label: "Artisanal Mining",
+        section: "sectors",
         icon: "Hammer",
         permissions: {
             anyPermissions: ["ASM:READ"],
@@ -292,6 +312,7 @@ export const routePermissions: RouteConfig[] = [
     {
         path: "/admin/investigate-ethiopia",
         label: "Investigate Ethiopia",
+        section: "sectors",
         icon: "Search",
         permissions: {
             anyPermissions: ["INVESTIGATE_ETHIOPIA:READ"],
@@ -310,6 +331,7 @@ export const routePermissions: RouteConfig[] = [
     {
         path: "/admin/system",
         label: "System",
+        section: "administration",
         icon: "ShieldCheck",
         permissions: {
             anyPermissions: ["AUDIT_LOGS:READ", "ROUTES:READ"],

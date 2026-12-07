@@ -18,6 +18,14 @@ export interface Footer {
   text: string;
   content?: string;
   attachment_id?: string;
+  attachment?: {
+    attachment_id: string;
+    file_name?: string;
+    file_path: string;
+    file_path_thumb?: string | null;
+    file_path_medium?: string | null;
+    file_path_large?: string | null;
+  } | null;
   sections?: FooterSection[];
   created_at: string;
   updated_at: string;

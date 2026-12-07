@@ -29,7 +29,7 @@ const ICON_MAP: Record<string, any> = {
 };
 
 // Helper function to get icon component by name
-const getIconComponent = (iconName: string) => {
+export const getIconComponent = (iconName: string) => {
     // Remove "Lucide" prefix if present (e.g., "LucideYoutube" -> "Youtube")
     const cleanIconName = iconName.replace(/^Lucide/, '');
     const IconComponent = ICON_MAP[cleanIconName];

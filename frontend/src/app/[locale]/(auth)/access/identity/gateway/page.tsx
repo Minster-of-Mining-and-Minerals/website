@@ -11,6 +11,30 @@ import { useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { AUTH_FORGOT_PASSWORD } from "@/constants/authRoutes";
+import { routing } from "@/i18n/routing";
+
+/**
+ * Where to go after login: a path on this site, without the locale prefix
+ * (the i18n router adds it). Anything else falls back to the dashboard.
+ */
+function safeCallbackPath(raw: string | null): string {
+    const fallback = "/admin/dashboard";
+    if (!raw) return fallback;
+    let path = raw;
+    try {
+        // Accept full URLs only when they point at this site.
+        if (/^https?:\/\//i.test(path)) {
+            const url = new URL(path);
+            if (typeof window === "undefined" || url.origin !== window.location.origin) return fallback;
+            path = url.pathname + url.search;
+        }
+    } catch {
+        return fallback;
+    }
+    if (!path.startsWith("/") || path.startsWith("//")) return fallback;
+    path = path.replace(new RegExp(`^/(${routing.locales.join("|")})(?=/|$)`), "") || "/";
+    return path;
+}
 
 export default function ExternalLogin() {
     const [showPassword, setShowPassword] = useState(false);
@@ -21,7 +45,7 @@ export default function ExternalLogin() {
 
     const searchParams = useSearchParams();
 
-    const callbackUrl = searchParams.get("callbackUrl") || "/admin/dashboard";
+    const callbackUrl = safeCallbackPath(searchParams.get("callbackUrl"));
     const [formData, setFormData] = useState({
         email: "",
         password: ""

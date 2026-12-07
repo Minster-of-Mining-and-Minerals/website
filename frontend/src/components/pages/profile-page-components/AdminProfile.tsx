@@ -2,136 +2,122 @@
 
 import { useSession } from "next-auth/react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { User as UserIcon, Mail, Phone, Shield, Building2, Briefcase } from "lucide-react";
-import { useGetUserRolesAndPermissionsQuery } from "@/redux/api/userApi";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useGetProfileQuery, useGetUserRolesAndPermissionsQuery } from "@/redux/api/userApi";
+import { getFileUrl } from "@/utils/fileUrl";
+import ChangePasswordCard from "./ChangePasswordCard";
+
+const formatDate = (value?: string | null, withTime = false) => {
+  if (!value) return "—";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),
+  });
+};
+
+const imageSrc = (path?: string | null) =>
+  !path ? "" : /^(https?:|data:|blob:)/.test(path) ? path : getFileUrl(path);
+
+function DetailRow({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="flex justify-between gap-3 border-t border-slate-100 py-3 text-sm">
+      <dt className="text-slate-500">{label}</dt>
+      <dd className="min-w-0 break-words text-right text-[#0B2A40]">{value}</dd>
+    </div>
+  );
+}
 
 export default function AdminProfile() {
   const { data: session } = useSession();
-  const { data: rolePerms, isLoading: isRolePermsLoading } = useGetUserRolesAndPermissionsQuery();
+  const { data: profile } = useGetProfileQuery();
+  const { data: rolePerms } = useGetUserRolesAndPermissionsQuery();
   const user = session?.user;
 
   if (!user) {
-    return <div className="p-8 text-center text-muted-foreground">Loading profile...</div>;
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-[220px] w-full rounded-2xl" />
+        <div className="flex flex-wrap gap-6">
+          <Skeleton className="h-[300px] flex-[1_1_340px] rounded-2xl" />
+          <Skeleton className="h-[300px] flex-[2_1_520px] rounded-2xl" />
+        </div>
+      </div>
+    );
   }
 
-  const initials = user.name
-    ?.split(" ")
-    .map((n) => n[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2) || "U";
-
-  const displayRole = rolePerms?.roles?.[0] || "N/A";
+  const p = (profile ?? {}) as Partial<NonNullable<typeof profile>>;
+  const name = p.full_name || user.name || "User";
+  const email = p.email || user.email || "—";
+  const initials =
+    name
+      .split(" ")
+      .filter(Boolean)
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2) || "U";
+  const roles = rolePerms?.roles ?? [];
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      <Card className="border-golden-dark/20 shadow-md">
-        <CardHeader className="flex flex-row items-center gap-6 pb-6 border-b border-golden-dark/10">
-          <Avatar className="h-24 w-24 border-2 border-golden-dark/20">
-            <AvatarImage src={user.profile_image || user.image || ""} alt={user.name || "User"} />
-            <AvatarFallback className="text-2xl bg-golden-dark/10 text-golden-dark">{initials}</AvatarFallback>
+    <div className="space-y-6 text-[#0B2A40]">
+      {/* Cover banner */}
+      <section className="overflow-hidden rounded-2xl border border-[#ECE4CC] bg-white">
+        <div className="h-24 bg-[#C9A227] sm:h-28" aria-hidden="true" />
+        <div className="-mt-12 flex flex-wrap items-end gap-5 px-6 pb-6 sm:px-8">
+          <Avatar className="h-28 w-28 border-4 border-white shadow-md">
+            <AvatarImage src={imageSrc(p.profile_image || user.profile_image || user.image)} alt={name} />
+            <AvatarFallback className="bg-[#FBF6E6] text-4xl font-semibold text-[#8C6A0A]">{initials}</AvatarFallback>
           </Avatar>
-          <div className="flex flex-col gap-1">
-            <CardTitle className="text-3xl text-golden-dark">{user.name}</CardTitle>
-            <CardDescription className="text-base flex items-center gap-2">
-              <Mail className="h-4 w-4" />
-              {user.email}
-            </CardDescription>
-            <div className="flex gap-2 mt-2">
-              {displayRole !== "N/A" && (
-                <Badge variant="secondary" className="bg-golden-dark/10 text-golden-dark">
-                  {displayRole}
-                </Badge>
-              )}
-              <Badge variant="outline" className="border-golden-dark/20">Admin</Badge>
+          <div className="flex min-w-[220px] flex-1 flex-col gap-1.5 pb-1">
+            <h2 className="text-2xl font-bold">{name}</h2>
+            <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+              {roles.map((r) => (
+                <span
+                  key={r}
+                  className="rounded-full border border-[#ECE4CC] bg-[#FBF6E6] px-2.5 py-0.5 text-xs font-semibold text-[#7A5C08]"
+                >
+                  {r}
+                </span>
+              ))}
+              <span className="break-all">{email}</span>
             </div>
           </div>
-        </CardHeader>
-        
-        <CardContent className="grid gap-6 pt-6 md:grid-cols-2">
-          {/* Contact Details */}
-          <div className="space-y-4">
-            <h3 className="font-semibold text-golden-dark flex items-center gap-2">
-              <UserIcon className="h-5 w-5" />
-              Contact Information
-            </h3>
-            <div className="grid gap-3 text-sm">
-              <div className="flex items-center justify-between p-3 rounded-lg border border-golden-dark/10 bg-golden-dark/5">
-                <span className="text-muted-foreground flex items-center gap-2">
-                  <Mail className="h-4 w-4" /> Email
-                </span>
-                <span className="font-medium">{user.email || "N/A"}</span>
-              </div>
-              <div className="flex items-center justify-between p-3 rounded-lg border border-golden-dark/10 bg-golden-dark/5">
-                <span className="text-muted-foreground flex items-center gap-2">
-                  <Phone className="h-4 w-4" /> Phone
-                </span>
-                <span className="font-medium">{user.phone_number || "N/A"}</span>
-              </div>
+          <dl className="flex flex-wrap gap-6 pb-1.5 text-[13px]">
+            <div>
+              <dt className="text-slate-500">Last sign-in</dt>
+              <dd className="mt-0.5 font-semibold">{formatDate(p.last_login_at, true)}</dd>
             </div>
-          </div>
-
-          {/* Organization Details */}
-          <div className="space-y-4">
-            <h3 className="font-semibold text-golden-dark flex items-center gap-2">
-              <Briefcase className="h-5 w-5" />
-              Organization Details
-            </h3>
-            <div className="grid gap-3 text-sm">
-              <div className="flex items-center justify-between p-3 rounded-lg border border-golden-dark/10 bg-golden-dark/5">
-                <span className="text-muted-foreground flex items-center gap-2">
-                  <Shield className="h-4 w-4" /> User ID
-                </span>
-                <span className="font-medium text-xs truncate max-w-[150px]" title={user.id}>{user.id || "N/A"}</span>
-              </div>
-              <div className="flex items-center justify-between p-3 rounded-lg border border-golden-dark/10 bg-golden-dark/5">
-                <span className="text-muted-foreground flex items-center gap-2">
-                  <Building2 className="h-4 w-4" /> Primary Role
-                </span>
-                <span className="font-medium">{displayRole}</span>
-              </div>
+            <div>
+              <dt className="text-slate-500">Member since</dt>
+              <dd className="mt-0.5 font-semibold">{formatDate(p.created_at)}</dd>
             </div>
-          </div>
-        </CardContent>
-      </Card>
+          </dl>
+        </div>
+      </section>
 
-      {/* Permissions & Roles */}
-      {!isRolePermsLoading && ((rolePerms?.roles && rolePerms.roles.length > 0) || (rolePerms?.permissions && rolePerms.permissions.length > 0)) ? (
-        <Card className="border-golden-dark/20 shadow-sm">
-          <CardHeader>
-            <CardTitle className="text-xl text-golden-dark flex items-center gap-2">
-               <Shield className="h-5 w-5" /> Access & Security
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            
-            {rolePerms.roles && rolePerms.roles.length > 0 && (
-              <div>
-                <h4 className="text-sm font-medium mb-3 text-muted-foreground">Assigned Roles</h4>
-                <div className="flex flex-wrap gap-2">
-                  {rolePerms.roles.map((r, i) => (
-                    <Badge key={i} variant="outline" className="border-golden-dark/30">{r}</Badge>
-                  ))}
-                </div>
-              </div>
-            )}
+      <div className="flex flex-wrap items-start gap-6">
+        {/* Account details */}
+        <section className="min-w-0 flex-[1_1_340px] rounded-2xl border border-slate-200 bg-white p-6">
+          <h3 className="text-[17px] font-semibold">Account details</h3>
+          <p className="mb-4 mt-1 text-[13px] text-slate-500">Ask an administrator to change your name or role.</p>
+          <dl>
+            <DetailRow label="Full name" value={name} />
+            <DetailRow label="Email" value={email} />
+            <DetailRow label="Phone" value={p.phone_number || user.phone_number || "—"} />
+            <DetailRow label="Role" value={roles.join(", ") || "—"} />
+            <DetailRow label="Password last changed" value={formatDate(p.password_changed_at)} />
+          </dl>
+        </section>
 
-            {rolePerms.permissions && rolePerms.permissions.length > 0 && (
-              <div>
-                <h4 className="text-sm font-medium mb-3 text-muted-foreground">Granted Permissions</h4>
-                <div className="flex flex-wrap gap-2">
-                  {rolePerms.permissions.map((p, i) => (
-                    <Badge key={i} variant="secondary" className="bg-slate-100 font-mono text-xs text-muted-foreground">{p}</Badge>
-                  ))}
-                </div>
-              </div>
-            )}
-            
-          </CardContent>
-        </Card>
-      ) : null}
+        {/* Change password */}
+        <div className="min-w-0 flex-[2_1_520px]">
+          <ChangePasswordCard />
+        </div>
+      </div>
     </div>
   );
 }

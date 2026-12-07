@@ -23,6 +23,12 @@ import {
     toDatetimeLocalInput,
     TIMEZONE_LABEL,
 } from "@/utils/datetime";
+import {
+    NewsMediaField,
+    getCoverId,
+    toNewsMediaItem,
+    type NewsMediaItem,
+} from "@/features/news/components/NewsMediaField";
 
 // Dynamic import for Quill
 const ReactQuill = dynamic(() => import("react-quill-new"), { ssr: false });
@@ -54,11 +60,10 @@ const EditNews = () => {
     const [author, setAuthor] = useState("");
     const [selectedTags, setSelectedTags] = useState<string[]>([]);
     const [contentHtml, setContentHtml] = useState("");
-    const [contentDelta, setContentDelta] = useState<any>(null);
     const [isContentLoaded, setIsContentLoaded] = useState(false);
 
     const [newsAttachments, setNewsAttachments] = useState<NewsAttachmentInput[]>([]);
-    const [headlineFiles, setHeadlineFiles] = useState<UploadedFileInfo[]>([]);
+    const [mediaItems, setMediaItems] = useState<NewsMediaItem[]>([]);
     const [footerFiles, setFooterFiles] = useState<UploadedFileInfo[]>([]);
     const [currentMediaIndex, setCurrentMediaIndex] = useState(0);
     const [status, setStatus] = useState<"draft" | "published" | "archived">("draft");
@@ -131,12 +136,17 @@ const EditNews = () => {
         }
 
         // Map attachments to files
-        const headlineFilesMapped: UploadedFileInfo[] = [];
+        const headlineFilesMapped: NewsMediaItem[] = [];
         const footerFilesMapped: UploadedFileInfo[] = [];
 
         (news.attachments || []).forEach((att: any) => {
             const attachmentInfo = att.attachment;
             if (!attachmentInfo) return;
+
+            if (att.category === "headline") {
+                headlineFilesMapped.push(toNewsMediaItem(attachmentInfo, !!att.is_cover));
+                return;
+            }
 
             const mapped: UploadedFileInfo = {
                 attachment_id: attachmentInfo.attachment_id,
@@ -148,11 +158,10 @@ const EditNews = () => {
                 file_type: getFileType(attachmentInfo.file_name),
             };
 
-            if (att.category === "headline") headlineFilesMapped.push(mapped);
             if (att.category === "footer") footerFilesMapped.push(mapped);
         });
 
-        setHeadlineFiles(headlineFilesMapped);
+        setMediaItems(headlineFilesMapped);
         setFooterFiles(footerFilesMapped);
 
         setNewsAttachments(
@@ -163,14 +172,20 @@ const EditNews = () => {
         );
     }, [newsResponse]);
 
-    // Reset currentMediaIndex when headlineFiles change
+    // Reset currentMediaIndex when the media list changes
     useEffect(() => {
         setCurrentMediaIndex(0);
-    }, [headlineFiles.length]);
+    }, [mediaItems.length]);
+
+    const coverId = getCoverId(mediaItems);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!title || !author || !contentDelta) {
+        // Content counts as filled if it has text or embedded media (Quill's empty value is "<p><br></p>").
+        const hasContent =
+            /<(img|video|iframe)/i.test(contentHtml) ||
+            contentHtml.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim().length > 0;
+        if (!title.trim() || !author.trim() || !hasContent) {
             toast.error("Please fill all required fields");
             return;
         }
@@ -183,10 +198,16 @@ const EditNews = () => {
                 title,
                 author,
                 content: contentHtml, // Send HTML instead of Delta
-                attachment_ids: newsAttachments.map(att => ({
-                    attachment_id: att.attachment_id,
-                    category: att.category
-                })),
+                attachment_ids: [
+                    ...mediaItems.map((m) => ({
+                        attachment_id: m.attachment_id,
+                        category: "headline" as const,
+                        is_cover: m.attachment_id === coverId,
+                    })),
+                    ...newsAttachments
+                        .filter((att) => att.category === "footer")
+                        .map((att) => ({ attachment_id: att.attachment_id, category: att.category })),
+                ],
                 tag_ids: selectedTags,
                 status,
                 published_at: status === "published" ? fromDatetimeLocalInput(publishedAt) ?? undefined : undefined,
@@ -216,11 +237,10 @@ const EditNews = () => {
         }
     };
 
-    const handleDeleteAttachment = async (attachmentId: string, category: 'headline' | 'footer') => {
+    // Documents only; news media is handled by NewsMediaField.
+    const handleDeleteAttachment = async (attachmentId: string) => {
         try {
-            const fileToDelete = category === 'headline'
-                ? headlineFiles.find(f => f.attachment_id === attachmentId)
-                : footerFiles.find(f => f.attachment_id === attachmentId);
+            const fileToDelete = footerFiles.find(f => f.attachment_id === attachmentId);
 
             // Only call API for non-blob files
             if (!fileToDelete?.isBlob) {
@@ -228,11 +248,7 @@ const EditNews = () => {
             }
 
             // Update state
-            if (category === 'headline') {
-                setHeadlineFiles(prev => prev.filter(f => f.attachment_id !== attachmentId));
-            } else {
-                setFooterFiles(prev => prev.filter(f => f.attachment_id !== attachmentId));
-            }
+            setFooterFiles(prev => prev.filter(f => f.attachment_id !== attachmentId));
 
             setNewsAttachments(prev => prev.filter(a => a.attachment_id !== attachmentId));
 
@@ -261,9 +277,12 @@ const EditNews = () => {
         ],
     };
 
-    const getCurrentMedia = () => (headlineFiles.length ? headlineFiles[currentMediaIndex] : null);
-    const currentMedia = getCurrentMedia();
-    const getMediaUrl = (file: UploadedFileInfo) => file.isBlob ? file.previewUrl : getImageUrl(file, "large");
+    // Preview shows the cover first, as the public article page does.
+    const headlineFiles = [...mediaItems].sort(
+        (a, b) => Number(b.attachment_id === coverId) - Number(a.attachment_id === coverId)
+    );
+    const currentMedia = headlineFiles[currentMediaIndex] ?? headlineFiles[0] ?? null;
+    const getMediaUrl = (file: NewsMediaItem) => file.previewUrl;
 
     return (
         <div className="min-h-screen w-full grid grid-cols-2 gap-10">
@@ -395,26 +414,13 @@ const EditNews = () => {
                         </Popover>
                     </div>
 
-                    {/* Headline Media */}
-                    <EditFileUpload
-                        id="headline-media"
-                        label="Media (Images & Videos)"
-                        accept="image/*,video/*"
-                        value={newsAttachments.filter(a => a.category === "headline").map(a => a.attachment_id)}
-                        onChange={(ids, files) => {
-                            setNewsAttachments(prev => [
-                                ...prev.filter(a => a.category !== "headline"),
-                                ...ids.map(id => ({ attachment_id: id, category: "headline" as const })),
-                            ]);
-                            if (files) {
-                                setHeadlineFiles(files);
-                            }
+                    {/* Headline Media: 16:9 crop, cover star, re-crop */}
+                    <NewsMediaField
+                        items={mediaItems}
+                        onChange={(items) => {
+                            setMediaItems(items);
                             setCurrentMediaIndex(0);
                         }}
-                        multiple
-                        showPreview
-                        category="headline"
-                        onDelete={(attachmentId) => handleDeleteAttachment(attachmentId, 'headline')}
                     />
 
                     {/* Footer Documents */}
@@ -435,7 +441,7 @@ const EditNews = () => {
                         multiple
                         showPreview
                         category="footer"
-                        onDelete={(attachmentId) => handleDeleteAttachment(attachmentId, 'footer')}
+                        onDelete={(attachmentId) => handleDeleteAttachment(attachmentId)}
                     />
 
                     {/* Quill Editor - Only render when content is loaded */}
@@ -444,10 +450,7 @@ const EditNews = () => {
                             <ReactQuill
                                 value={contentHtml}
                                 modules={modules}
-                                onChange={(html, delta, source, editor) => {
-                                    setContentHtml(html);
-                                    setContentDelta(editor.getContents());
-                                }}
+                                onChange={(html) => setContentHtml(html)}
                             />
                         </div>
                     )}
@@ -481,7 +484,7 @@ const EditNews = () => {
                             <img
                                 src={getMediaUrl(currentMedia) || ""}
                                 alt={currentMedia.file_name}
-                                className="w-full h-72 object-cover rounded-lg"
+                                className="w-full aspect-video object-cover rounded-lg"
                                 onError={(e) => {
                                     e.currentTarget.src = '/placeholder-image.jpg';
                                 }}
@@ -490,7 +493,7 @@ const EditNews = () => {
                         {currentMedia.file_type === "video" && (
                             <video
                                 controls
-                                className="w-full h-72 rounded-lg bg-black"
+                                className="w-full aspect-video object-contain rounded-lg bg-black"
                                 key={currentMedia.attachment_id}
                             >
                                 <source src={getMediaUrl(currentMedia) || ""} type="video/mp4" />
@@ -529,7 +532,7 @@ const EditNews = () => {
 
                 {/* Show placeholder when no media */}
                 {headlineFiles.length === 0 && (
-                    <div className="w-full h-72 bg-gray-100 rounded-lg mb-4 flex items-center justify-center text-gray-400">
+                    <div className="w-full aspect-video bg-gray-100 rounded-lg mb-4 flex items-center justify-center text-gray-400">
                         No media uploaded
                     </div>
                 )}

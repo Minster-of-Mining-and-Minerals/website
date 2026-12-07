@@ -1,6 +1,7 @@
 export interface AttachmentLink {
     attachment_id: string;
     category: string;
+    is_cover?: boolean;
     attachment?: any;
 }
 
@@ -46,6 +47,7 @@ export interface CreateNewsPayload {
     attachments?: Array<{
         attachment_id: string;
         category: "headline" | "footer" | "body";
+        is_cover?: boolean;
     }> | any[];
     tags?: string[];
     status?: "draft" | "published" | "archived";
@@ -59,6 +61,7 @@ export interface UpdateNewsPayload {
     attachment_ids?: Array<{
         attachment_id: string;
         category: "headline" | "footer" | "body";
+        is_cover?: boolean;
     }>;
     tag_ids?: string[];
     status?: "draft" | "published" | "archived";

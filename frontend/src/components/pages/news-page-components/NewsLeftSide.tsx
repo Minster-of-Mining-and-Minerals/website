@@ -43,7 +43,7 @@ const NewsLeftSide = ({ relatedNews, feedbacks = [] }: NewsSidebarProps) => {
                             >
                                 <div className="flex gap-3 mb-1">
                                     <div className="flex-shrink-0">
-                                        <div className="relative w-16 h-16 rounded overflow-hidden bg-gray-100 flex items-center justify-center">
+                                        <div className="relative w-24 aspect-video rounded overflow-hidden bg-gray-100 flex items-center justify-center">
                                             {item?.media ? (
                                                 <>
                                                     {item.media.type === "image" ? (

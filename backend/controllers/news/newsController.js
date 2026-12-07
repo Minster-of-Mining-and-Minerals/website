@@ -48,11 +48,13 @@ const createNews = async (req, res) => {
 
         /* ================= ATTACHMENTS ================= */
         if (Array.isArray(attachments) && attachments.length > 0) {
-            const attachmentRows = attachments.map(({ attachment_id, category }) => ({
+            const coverIndex = attachments.findIndex((a) => a.is_cover);
+            const attachmentRows = attachments.map(({ attachment_id, category }, i) => ({
                 news_attachment_id: uuidv4(),
                 news_id: news.news_id,
                 attachment_id,
                 category: category || "body",
+                is_cover: i === coverIndex, // at most one cover per article
                 created_at: new Date(),
             }));
 
@@ -100,8 +102,7 @@ const createNews = async (req, res) => {
 // - Supports optional pagination via `page` + `limit`. When neither is
 //   provided, the old flat response is preserved so callers that consume
 //   the whole list (admin dashboards, "latest news" widgets) keep working.
-// - Fixes the tag filter: the previous version pushed a second include
-//   for `tag_links` which duplicated the association instead of narrowing.
+// - Tag filter: `?tag=<name>` narrows by a news_id subquery (see below).
 // =========================== */
 const getAllNews = async (req, res) => {
     try {
@@ -123,17 +124,23 @@ const getAllNews = async (req, res) => {
             };
         }
 
+        // Tag filter as a subquery on news_id. A required nested include
+        // (tag_links -> tag) cannot be combined with limit/offset: Sequelize
+        // moves the limit into a subquery that does not join tag_links, and
+        // Postgres fails with 'missing FROM-clause entry for table "tag_links"'.
+        // This also keeps every tag on each returned article, not just the match.
+        if (tag) {
+            whereClause.news_id = {
+                [Op.in]: sequelize.literal(
+                    `(SELECT nt.news_id FROM news_tags nt JOIN tags t ON t.tag_id = nt.tag_id WHERE t.name = ${sequelize.escape(tag)})`,
+                ),
+            };
+        }
+
         const tagLinkInclude = {
             model: NewsTag,
             as: "tag_links",
-            include: [
-                {
-                    model: Tag,
-                    as: "tag",
-                    ...(tag ? { where: { name: tag }, required: true } : {}),
-                },
-            ],
-            ...(tag ? { required: true } : {}),
+            include: [{ model: Tag, as: "tag" }],
         };
 
         const includeClause = [
@@ -302,10 +309,12 @@ const updateNews = async (req, res) => {
         // Update attachments if provided
         if (Array.isArray(attachment_ids)) {
             await NewsAttachment.destroy({ where: { news_id: id }, transaction: t });
-            const attachments = attachment_ids.map(({ attachment_id, category }) => ({
+            const coverIndex = attachment_ids.findIndex((a) => a.is_cover);
+            const attachments = attachment_ids.map(({ attachment_id, category }, i) => ({
                 news_id: id,
                 attachment_id,
                 category: category || "body",
+                is_cover: i === coverIndex, // at most one cover per article
             }));
             await NewsAttachment.bulkCreate(attachments, { transaction: t });
         }

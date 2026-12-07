@@ -26,6 +26,11 @@ module.exports = (sequelize, DataTypes) => {
                 allowNull: false,
                 defaultValue: "body",
             },
+            is_cover: {
+                type: DataTypes.BOOLEAN,
+                allowNull: false,
+                defaultValue: false,
+            },
             news_attachment_id: {
                 type: DataTypes.UUID,
                 defaultValue: DataTypes.UUIDV4,

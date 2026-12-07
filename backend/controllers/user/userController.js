@@ -11,6 +11,15 @@ const { v4: uuidv4, validate: isUuid } = require("uuid");
 const { Op } = require("sequelize");
 const bcrypt = require("bcrypt");
 const { generateRandomPassword } = require("../../utils/password");
+
+// Never sent to the client: password hash and reset codes.
+const PRIVATE_USER_FIELDS = [
+  "password",
+  "reset_password_otp",
+  "reset_password_otp_expires",
+  "reset_password_attempts",
+  "reset_password_lock_until",
+];
 const { sendEmail } = require("../../utils/sendEmail");
 
 const getUserPositions = async (req, res) => {
@@ -274,6 +283,7 @@ const getUsers = async (req, res) => {
     // ====== Fetch users with associations ======
     const users = await User.findAll({
       where: whereClause,
+      attributes: { exclude: PRIVATE_USER_FIELDS },
       include: [],
       order: [["created_at", "DESC"]],
     });
@@ -300,6 +310,7 @@ const getUserById = async (req, res) => {
     console.log("user_id: ", user_id);
 
     const user = await User.findByPk(user_id, {
+      attributes: { exclude: PRIVATE_USER_FIELDS },
       include: [
         {
           model: Role,
@@ -511,7 +522,6 @@ const getProfile = async (req, res) => {
         "full_name",
         "email",
         "phone_number",
-        "position",
         "profile_image",
         "is_first_logged_in",
         "last_login_at",

@@ -22,6 +22,7 @@ import {
     toDatetimeLocalInput,
     TIMEZONE_LABEL,
 } from "@/utils/datetime";
+import { NewsMediaField, getCoverId, type NewsMediaItem } from "@/features/news/components/NewsMediaField";
 // Dynamic import for Quill
 const ReactQuill = dynamic(() => import("react-quill-new"), { ssr: false });
 
@@ -29,6 +30,7 @@ const ReactQuill = dynamic(() => import("react-quill-new"), { ssr: false });
 type NewsAttachmentInput = {
     attachment_id: string;
     category: "headline" | "footer";
+    is_cover?: boolean;
 };
 
 export type UploadedFileInfo = {
@@ -309,12 +311,13 @@ const CreateNews = () => {
     const [contentHtml, setContentHtml] = useState("")
 
     const [newsAttachments, setNewsAttachments] = useState<NewsAttachmentInput[]>([]);
-    const [headlineFiles, setHeadlineFiles] = useState<UploadedFileInfo[]>([]);
+    const [mediaItems, setMediaItems] = useState<NewsMediaItem[]>([]);
     const [footerFiles, setFooterFiles] = useState<UploadedFileInfo[]>([]);
     const [currentMediaIndex, setCurrentMediaIndex] = useState(0);
     const [status, setStatus] = useState<"draft" | "published" | "archived">("draft");
     const [publishedAt, setPublishedAt] = useState(() => toDatetimeLocalInput(new Date().toISOString()));
 
+    const coverId = getCoverId(mediaItems);
     const [createNews] = useCreateNewsMutation();
     const { data = [], isLoading, isError } = useGetTagsQuery()
 
@@ -330,7 +333,14 @@ const CreateNews = () => {
                 author,
                 tags: selectedTags,
                 content: contentHtml,
-                attachments: newsAttachments || [],
+                attachments: [
+                    ...mediaItems.map((m) => ({
+                        attachment_id: m.attachment_id,
+                        category: "headline" as const,
+                        is_cover: m.attachment_id === coverId,
+                    })),
+                    ...newsAttachments.filter((a) => a.category === "footer"),
+                ],
                 status,
                 published_at: status === "published" ? fromDatetimeLocalInput(publishedAt) ?? undefined : undefined,
             }).unwrap();
@@ -339,7 +349,7 @@ const CreateNews = () => {
             // Reset form
             setTitle(""); setAuthor(""); setTags(""); setContent(""); setContentDelta(null);
             setContentHtml("");
-            setNewsAttachments([]); setHeadlineFiles([]); setFooterFiles([]); setCurrentMediaIndex(0);
+            setNewsAttachments([]); setMediaItems([]); setFooterFiles([]); setCurrentMediaIndex(0);
         } catch (error) {
             console.error(error);
             alert("Failed to create news");
@@ -363,15 +373,12 @@ const CreateNews = () => {
         ],
     };
 
-    const getCurrentMedia = () => (headlineFiles.length ? headlineFiles[currentMediaIndex] : null);
-    const currentMedia = getCurrentMedia();
-
-    // Helper to get the correct URL for preview
-    const getMediaUrl = (file: UploadedFileInfo) => {
-        if (file.isBlob) return file.previewUrl; // Blob URL for new uploads
-        if (file.file_path) return getImageUrl(file, "large");
-        return file.previewUrl;
-    };
+    // Preview shows the cover first, as the public article page does.
+    const headlineFiles = [...mediaItems].sort(
+        (a, b) => Number(b.attachment_id === coverId) - Number(a.attachment_id === coverId)
+    );
+    const currentMedia = headlineFiles[currentMediaIndex] ?? headlineFiles[0] ?? null;
+    const getMediaUrl = (file: NewsMediaItem) => file.previewUrl;
 
     return (
         <div className="min-h-screen w-full grid grid-cols-2 gap-10">
@@ -495,23 +502,13 @@ const CreateNews = () => {
                     </div>
 
 
-                    {/* Headline Media */}
-                    <FileUploadField
-                        id="headline-media"
-                        label="Media (Images & Videos)"
-                        accept="image/*,video/*"
-                        value={newsAttachments.filter(a => a.category === "headline").map(a => a.attachment_id)}
-                        onChange={(ids, files) => {
-                            setNewsAttachments(prev => [
-                                ...prev.filter(a => a.category !== "headline"),
-                                ...ids.map(id => ({ attachment_id: id, category: "headline" as const })),
-                            ]);
-                            if (files) setHeadlineFiles(files);
+                    {/* Headline Media: 16:9 crop, cover star */}
+                    <NewsMediaField
+                        items={mediaItems}
+                        onChange={(items) => {
+                            setMediaItems(items);
                             setCurrentMediaIndex(0);
                         }}
-                        multiple
-                        showPreview
-                        category="headline"
                     />
 
                     {/* Footer Documents */}
@@ -559,7 +556,7 @@ const CreateNews = () => {
                                 <img
                                     src={getMediaUrl(currentMedia) || undefined}
                                     alt={currentMedia.file_name}
-                                    className="w-full h-72 object-cover rounded-lg"
+                                    className="w-full aspect-video object-cover rounded-lg"
                                     onError={(e) => {
                                         // Fallback for broken images
                                         e.currentTarget.src = '/placeholder-image.jpg';
@@ -569,7 +566,7 @@ const CreateNews = () => {
                             {currentMedia.file_type === "video" && (
                                 <video
                                     controls
-                                    className="w-full h-72 rounded-lg bg-black"
+                                    className="w-full aspect-video object-contain rounded-lg bg-black"
                                     key={currentMedia.attachment_id} // Force re-render when video changes
                                 >
                                     <source src={getMediaUrl(currentMedia) || undefined} type="video/mp4" />

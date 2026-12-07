@@ -1,9 +1,7 @@
-import AdminFeedbackNewsList from "@/features/news/components/AdminFeedbackNewsList";
+import { redirect } from "next/navigation";
 
-export default function AdminNewsFeedbacksPage() {
-    return (
-        <div className="w-full">
-            <AdminFeedbackNewsList />
-        </div>
-    );
+// Feedback is now opened per article, from the Feedback button on each news card.
+export default async function NewsFeedbacksIndex({ params }: { params: Promise<{ locale: string }> }) {
+    const { locale } = await params;
+    redirect(`/${locale}/admin/news`);
 }

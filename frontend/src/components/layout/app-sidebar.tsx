@@ -40,6 +40,7 @@ import {
   SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -47,6 +48,7 @@ import {
   SidebarMenuSub,
   SidebarMenuSubItem,
   SidebarMenuSubButton,
+  SidebarSeparator,
 } from "@/components/ui/sidebar";
 
 import {
@@ -58,7 +60,7 @@ import {
 import Image from "next/image";
 import { hasDirectPermission } from "@/lib/permissions";
 import { useGetUserRolesAndPermissionsQuery } from "@/redux/api/userApi";
-import { routePermissions } from "@/utils/routes";
+import { routePermissions, SIDEBAR_SECTIONS, type RouteConfig } from "@/utils/routes";
 
 /* ---------------- LOCALE STRIPPER ---------------- */
 const stripLocale = (pathname: string) => {
@@ -150,10 +152,11 @@ const MenuItem = ({ item, pathname, isNested = false }: MenuItemProps) => {
         <SidebarMenuSubButton
           asChild
           isActive={isExactActive}
-          className="text-primary hover:bg-golden-metallic
+          className="h-8 text-sm text-primary hover:bg-golden-dark20
             group-data-[collapsible=icon]:justify-center
-            data-[active=true]:bg-golden-metallic
-            data-[active=true]:text-primary"
+            data-[active=true]:bg-golden-dark
+            data-[active=true]:font-medium
+            data-[active=true]:text-primary-foreground"
         >
           <Link href={item.path}>
             <Icon className="h-4 w-4" />
@@ -173,18 +176,19 @@ const MenuItem = ({ item, pathname, isNested = false }: MenuItemProps) => {
         asChild
         isActive={isActive}
         tooltip={item.label}
-        className="text-primary hover:bg-golden-dark20 px-5 py-5
+        className="h-9 px-3 text-sm font-normal text-primary hover:bg-golden-dark20
           group-data-[collapsible=icon]:px-2
           group-data-[collapsible=icon]:justify-center
           data-[active=true]:bg-golden-dark
+          data-[active=true]:font-medium
           data-[active=true]:text-primary-foreground"
       >
         <Link
           href={item.path}
           className="flex group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:items-center"
         >
-          <Icon className="group-data-[collapsible=icon]:size-5" />
-          <span className="text-base group-data-[collapsible=icon]:hidden">
+          <Icon className="!size-[18px]" />
+          <span className="group-data-[collapsible=icon]:hidden">
             {item.label}
           </span>
         </Link>
@@ -237,15 +241,15 @@ const CollapsibleSection = ({ route, pathname }: CollapsibleSectionProps) => {
         <CollapsibleTrigger asChild>
           <SidebarMenuButton
             tooltip={route.label}
-            isActive={isActive}
-            className="text-primary hover:bg-golden-metallic px-5 py-5
+            className={`h-9 px-3 text-sm font-normal text-primary hover:bg-golden-dark20
               group-data-[collapsible=icon]:px-2
               group-data-[collapsible=icon]:justify-center
-              data-[active=true]:bg-golden-dark
-              data-[active=true]:text-primary-foreground"
+              ${isActive
+                ? "text-golden-dark font-medium group-data-[collapsible=icon]:bg-golden-dark group-data-[collapsible=icon]:text-primary-foreground"
+                : ""}`}
           >
-            <Icon className="group-data-[collapsible=icon]:size-5" />
-            <span className="text-base group-data-[collapsible=icon]:hidden">
+            <Icon className="!size-[18px]" />
+            <span className="group-data-[collapsible=icon]:hidden">
               {route.label}
             </span>
             <ChevronRight
@@ -257,7 +261,7 @@ const CollapsibleSection = ({ route, pathname }: CollapsibleSectionProps) => {
         </CollapsibleTrigger>
 
         <CollapsibleContent>
-          <SidebarMenuSub className="pt-1">
+          <SidebarMenuSub className="mt-0.5 gap-0.5">
             {visibleChildren.map((child) => (
               <MenuItem
                 key={child.path}
@@ -273,34 +277,47 @@ const CollapsibleSection = ({ route, pathname }: CollapsibleSectionProps) => {
   );
 };
 
+/* ---------------- VISIBILITY ---------------- */
+// A route shows if the user may see it and, for a section, at least one of its children.
+const isRouteVisible = (route: RouteConfig, permissions: any): boolean => {
+  if (route.permissions && !hasDirectPermission(permissions, route.permissions)) return false;
+  if (route.children?.length) {
+    return route.children.some(
+      (child) => !child.permissions || hasDirectPermission(permissions, child.permissions)
+    );
+  }
+  return true;
+};
+
 /* ---------------- MAIN SIDEBAR COMPONENT ---------------- */
 export function AppSidebar() {
   const rawPathname = usePathname();
   const pathname = stripLocale(rawPathname);
+  const { data: permissionData } = useGetUserRolesAndPermissionsQuery();
 
-  // Separate top-level routes (no parent) and nested routes
-  const topLevelRoutes = routePermissions.filter(
-    (route) => !route.children && !route.path.includes("/users/") &&
-      !route.path.includes("/news/") && !route.path.includes("/sectors/")
-  );
-
-  const collapsibleRoutes = routePermissions.filter(
-    (route) => route.children && route.children.length > 0
-  );
+  // Top-level routes grouped by sidebar category; empty categories are dropped.
+  const sections = SIDEBAR_SECTIONS.map((section) => ({
+    ...section,
+    routes: routePermissions.filter(
+      (route) =>
+        route.section === section.id &&
+        isRouteVisible(route, permissionData?.permissions)
+    ),
+  })).filter((section) => section.routes.length > 0);
 
   return (
     <Sidebar collapsible="icon" variant="floating">
       {/* ---------- HEADER ---------- */}
-      <SidebarHeader className="py-4">
+      <SidebarHeader className="py-2">
         <SidebarMenu>
           <SidebarMenuItem>
             <Link href="/admin/dashboard" className="flex flex-col items-center">
               <Image
                 src="/logo-only.png"
                 alt="Ministry of Mines Logo"
-                width={100}
-                height={100}
-                className="mx-auto mb-1 rounded-xl p-2"
+                width={56}
+                height={56}
+                className="mx-auto mb-1 rounded-xl"
               />
               <div className="grid flex-1 text-center gap-1 text-sm leading-tight group-data-[collapsible=icon]:opacity-0">
                 <span className="truncate font-semibold text-golden-dark">
@@ -316,33 +333,40 @@ export function AppSidebar() {
       </SidebarHeader>
 
       {/* ---------- CONTENT ---------- */}
-      <SidebarContent>
-        <SidebarGroup className="px-5 group-data-[collapsible=icon]:px-0">
-          <SidebarGroupContent>
-            <SidebarMenu className="gap-2 group-data-[collapsible=icon]:items-center">
-
-              {/* Top Level Routes (Dashboard, Hero, About, Services, Contacts, Footer) */}
-              {topLevelRoutes.map((route) => (
-                <MenuItem
-                  key={route.path}
-                  item={route}
-                  pathname={pathname}
-                  isNested={false}
-                />
-              ))}
-
-              {/* Collapsible Sections (News, Mining, Artisanal Mining, etc.) */}
-              {collapsibleRoutes.map((route) => (
-                <CollapsibleSection
-                  key={route.path}
-                  route={route}
-                  pathname={pathname}
-                />
-              ))}
-
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+      <SidebarContent className="hide-scrollbar gap-0 pb-3">
+        {sections.map((section, index) => (
+          <SidebarGroup
+            key={section.id}
+            className={`px-3 pb-0 ${index === 0 ? "pt-1" : "pt-3"} group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:pt-1`}
+          >
+            {index > 0 && (
+              <SidebarSeparator className="mb-2 hidden group-data-[collapsible=icon]:block" />
+            )}
+            <SidebarGroupLabel className="mb-0.5 h-6 px-3 text-[11px] font-semibold uppercase tracking-wider text-golden-dark">
+              {section.label}
+            </SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu className="gap-0.5 group-data-[collapsible=icon]:items-center">
+                {section.routes.map((route) =>
+                  route.children?.length ? (
+                    <CollapsibleSection
+                      key={route.path}
+                      route={route}
+                      pathname={pathname}
+                    />
+                  ) : (
+                    <MenuItem
+                      key={route.path}
+                      item={route}
+                      pathname={pathname}
+                      isNested={false}
+                    />
+                  )
+                )}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
       </SidebarContent>
     </Sidebar>
   );

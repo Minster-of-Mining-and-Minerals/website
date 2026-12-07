@@ -42,6 +42,12 @@ module.exports = (sequelize, DataTypes) => {
                 allowNull: false,
             },
 
+            sort_order: {
+                type: DataTypes.INTEGER,
+                allowNull: false,
+                defaultValue: 0,
+            },
+
             created_at: {
                 type: DataTypes.DATE,
                 defaultValue: DataTypes.NOW,

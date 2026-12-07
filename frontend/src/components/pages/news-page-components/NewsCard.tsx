@@ -40,7 +40,7 @@ const NewsCard = ({
         >
             <Link href={`/news/${id}`}>
                 {/* Media */}
-                <div className="relative h-52 w-full overflow-hidden bg-gray-100">
+                <div className="relative aspect-video w-full overflow-hidden bg-gray-100">
                     <motion.div
                         whileHover={{ scale: 1.05 }}
                         className="relative h-full w-full"
@@ -59,7 +59,7 @@ const NewsCard = ({
                         {media?.type === "video" && (
                             <video
                                 src={media.url}
-                                className="h-full w-full object-cover"
+                                className="h-full w-full object-contain bg-black"
                                 muted
                                 loop
                                 playsInline

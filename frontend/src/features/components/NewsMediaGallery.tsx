@@ -106,7 +106,7 @@ const NewsMediaGallery: React.FC<NewsMediaGalleryProps> = ({
     return (
         <div className="space-y-4">
             {/* Main Media Display */}
-            <div className="relative h-96 w-full rounded-lg overflow-hidden bg-gray-100">
+            <div className="relative aspect-video w-full rounded-lg overflow-hidden bg-gray-100">
                 {headlineMedia[activeIndex]?.type === 'image' && (
                     <img
                         src={headlineMedia[activeIndex].url}
@@ -120,7 +120,7 @@ const NewsMediaGallery: React.FC<NewsMediaGalleryProps> = ({
                 {headlineMedia[activeIndex]?.type === 'video' && (
                     <video
                         src={headlineMedia[activeIndex].url}
-                        className="h-full w-full object-cover"
+                        className="h-full w-full object-contain bg-black"
                         controls
                         loop
                         playsInline
@@ -235,7 +235,7 @@ const NewsMediaGallery: React.FC<NewsMediaGalleryProps> = ({
                         <button
                             key={media.id}
                             onClick={() => setActiveIndex(idx)}
-                            className={`flex-shrink-0 h-20 w-28 rounded-lg overflow-hidden border-2 transition-all ${idx === activeIndex
+                            className={`flex-shrink-0 aspect-video w-28 rounded-lg overflow-hidden border-2 transition-all ${idx === activeIndex
                                 ? 'border-golden-dark scale-105'
                                 : 'border-transparent opacity-70 hover:opacity-100'
                                 }`}

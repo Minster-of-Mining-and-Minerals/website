@@ -47,7 +47,8 @@ export default async function middleware(req: NextRequest) {
 
   if (isAdminRoute && !hasSessionToken) {
     const loginUrl = new URL(`/${locale}${AUTH_LOGIN}`, req.url);
-    loginUrl.searchParams.set("callbackUrl", pathname);
+    // Without the locale: the login page adds it back when it navigates.
+    loginUrl.searchParams.set("callbackUrl", pathnameWithoutLocale + req.nextUrl.search);
     return NextResponse.redirect(loginUrl);
   }
 

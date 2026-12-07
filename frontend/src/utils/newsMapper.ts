@@ -52,9 +52,10 @@ export const extractExcerpt = (content: any, maxLength = 160) => {
 export function extractHeadlineImage(attachments: any[]) {
     if (!attachments || attachments.length === 0) return null;
 
-    let headline = attachments.find(
-        (a) => a.category === "headline" && a.attachment?.file_path
-    );
+    // The cover chosen in the admin wins; otherwise the first headline item.
+    let headline =
+        attachments.find((a) => a.is_cover && a.attachment?.file_path) ??
+        attachments.find((a) => a.category === "headline" && a.attachment?.file_path);
 
     // Fallback for events that don't have category='headline'
     if (!headline) {
@@ -85,6 +86,9 @@ export function extractAllHeadlineAttachments(attachments: any[]) {
     if (headlines.length === 0) {
         headlines = attachments.filter((a) => a.attachment?.file_path);
     }
+
+    // Cover first, so the gallery opens on it.
+    headlines = [...headlines].sort((a, b) => Number(!!b.is_cover) - Number(!!a.is_cover));
 
     return headlines.map((att) => {
         const url = getImageUrl(att.attachment, "large");

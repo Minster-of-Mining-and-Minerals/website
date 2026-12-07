@@ -41,9 +41,10 @@ const createPartner = async (req, res) => {
         // Handle attachments
         if (Array.isArray(attachments) && attachments.length > 0) {
             const attachmentRows = [];
-            for (const { attachment_id, category } of attachments) {
+            for (const [index, { attachment_id, category }] of attachments.entries()) {
                 await validateAttachment(attachment_id, t);
                 attachmentRows.push({
+                    sort_order: index,
                     partner_attachment_id: uuidv4(),
                     partner_id: partner.partner_id,
                     attachment_id,
@@ -85,7 +86,10 @@ const getAllPartners = async (req, res) => {
                     include: [{ model: Attachment, as: "attachment" }],
                 },
             ],
-            order: [["created_at", "DESC"]],
+            order: [
+                ["created_at", "DESC"],
+                [{ model: PartnerAttachment, as: "attachments" }, "sort_order", "ASC"],
+            ],
         });
 
         return res.status(200).json({
@@ -121,6 +125,7 @@ const getPartnerById = async (req, res) => {
                     include: [{ model: Attachment, as: "attachment" }],
                 },
             ],
+            order: [[{ model: PartnerAttachment, as: "attachments" }, "sort_order", "ASC"]],
         });
 
         if (!partner) {
@@ -171,9 +176,10 @@ const updatePartner = async (req, res) => {
             await PartnerAttachment.destroy({ where: { partner_id: id }, transaction: t });
 
             const attachmentRows = [];
-            for (const { attachment_id, category } of attachments) {
+            for (const [index, { attachment_id, category }] of attachments.entries()) {
                 await validateAttachment(attachment_id, t);
                 attachmentRows.push({
+                    sort_order: index,
                     partner_attachment_id: uuidv4(),
                     partner_id: id,
                     attachment_id,

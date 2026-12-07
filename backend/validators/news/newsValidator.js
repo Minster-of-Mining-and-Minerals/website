@@ -30,6 +30,7 @@ const attachmentSchema = Joi.object({
     category: Joi.string()
         .valid("headline", "footer")
         .required(),
+    is_cover: Joi.boolean().optional().default(false),
 });
 
 /* ================= CREATE NEWS ================= */

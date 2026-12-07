@@ -27,7 +27,9 @@ export default function LatestNewsSection() {
     useEffect(() => {
         if (apiNews && apiNews.length > 0) {
             const mapped: NewsItem[] = apiNews.slice(0, 6).map((n) => {
-                const headlineAttachment = n.attachments?.find(a => a.category === 'headline')?.attachment
+                // The cover chosen in the admin, else the first headline item.
+                const headlineAttachment = n.attachments?.find(a => a.is_cover)?.attachment
+                    || n.attachments?.find(a => a.category === 'headline')?.attachment
                     || n.attachments?.[0]?.attachment;
 
                 return {
@@ -87,7 +89,7 @@ export default function LatestNewsSection() {
                 <div className="relative bg-white rounded-3xl shadow-sm overflow-hidden">
                     <div className="grid grid-cols-1 md:grid-cols-2">
                         {/* Image */}
-                        <div className="relative h-[250px] md:h-[370px]">
+                        <div className="relative aspect-video w-full md:self-center">
                             <img
                                 src={item.image}
                                 alt={item.title}
@@ -124,7 +126,7 @@ export default function LatestNewsSection() {
                             key={n.id}
                             onClick={() => setActive(i)}
                             className={clsx(
-                                "relative flex-shrink-0 w-28 h-auto rounded-xl overflow-hidden border transition",
+                                "relative flex-shrink-0 w-28 aspect-video rounded-xl overflow-hidden border transition",
                                 active === i
                                     ? "border-golden-dark ring-2 ring-primary/30"
                                     : "border-transparent opacity-70 hover:opacity-100"
@@ -133,7 +135,7 @@ export default function LatestNewsSection() {
                             <img
                                 src={n.image}
                                 alt={n.title}
-                                className="object-cover"
+                                className="h-full w-full object-cover"
                             />
                         </button>
                     ))}
