@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react";
 import { ColumnDef } from "@tanstack/react-table";
-import { Eye, Plus, Download, Trash, Calendar as CalendarIcon, MapPin } from "lucide-react";
+import { Eye, Plus, Download, Trash, MapPin, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useRouter } from "next/navigation";
@@ -18,6 +18,9 @@ import {
 } from "@/redux/api/eventApi";
 import { Event } from "@/redux/types/event";
 import { formatDate } from "@/utils/datetime";
+import { extractExcerpt, getCoverAttachment } from "@/utils/newsMapper";
+import { getImageUrl } from "@/utils/fileUrl";
+import AdminEventCard from "@/components/pages/event-page-components/AdminEventCard";
 
 /* ----------------------------------
    COMPONENT
@@ -30,11 +33,11 @@ export default function EventList() {
     const [deleteEvent] = useDeleteEventMutation();
 
     /* View mode */
-    const [viewMode, setViewMode] = useState<"table" | "card">("table");
+    const [viewMode, setViewMode] = useState<"table" | "card">("card");
 
     /* Pagination */
     const [pageIndex, setPageIndex] = useState(0);
-    const [pageSize, setPageSize] = useState(10);
+    const [pageSize, setPageSize] = useState(12);
 
     const handlePagination = (index: number, size: number) => {
         setPageIndex(index);
@@ -52,7 +55,7 @@ export default function EventList() {
             type: "multiselect",
             placeholder: "Select status",
             value: statusFilter,
-            onChange: setStatusFilter,
+            onChange: (v) => { setStatusFilter(v); setPageIndex(0); },
             options: [
                 { label: "Draft", value: "draft" },
                 { label: "Published", value: "published" },
@@ -68,7 +71,7 @@ export default function EventList() {
             type: "text",
             placeholder: "Search title",
             value: search,
-            onChange: setSearch,
+            onChange: (v) => { setSearch(v); setPageIndex(0); },
         },
     ];
 
@@ -241,34 +244,56 @@ export default function EventList() {
                 />
             ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {paginatedData.map((item) => (
-                        <div key={item.event_id} className="bg-white rounded-xl shadow-sm border p-5 hover:shadow-md transition-shadow relative overflow-hidden group">
-                            <div className="flex justify-between items-start mb-4">
-                                <Badge variant={item.status === 'published' ? 'default' : 'secondary'}>
-                                    {item.status}
-                                </Badge>
-                                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => router.push(`/admin/events/${item.event_id}`)}>
-                                        <Eye className="h-4 w-4" />
-                                    </Button>
-                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => deleteEvent(item.event_id)}>
-                                        <Trash className="h-4 w-4" />
-                                    </Button>
-                                </div>
-                            </div>
-                            <h3 className="text-lg font-bold text-[#073954] mb-2 line-clamp-2">{item.title}</h3>
-                            <div className="space-y-2 text-sm text-gray-600">
-                                <div className="flex items-center gap-2">
-                                    <CalendarIcon className="h-4 w-4 text-golden-dark" />
-                                    <span>{item.start_time ? formatDate(item.start_time) : "No date"}</span>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                    <MapPin className="h-4 w-4 text-golden-dark" />
-                                    <span className="truncate">{item.location || "Online / TBD"}</span>
-                                </div>
-                            </div>
-                        </div>
-                    ))}
+                    {paginatedData.map((item) => {
+                        const cover = getCoverAttachment(item.attachments)?.attachment;
+                        const isVideo = /\.(mp4|webm|ogg|mov)$/i.test(cover?.file_path ?? "");
+                        return (
+                            <AdminEventCard
+                                key={item.event_id}
+                                id={item.event_id}
+                                title={item.title}
+                                excerpt={item.description || extractExcerpt(item.content)}
+                                media={cover ? { url: getImageUrl(cover, "large"), type: isVideo ? "video" : "image" } : null}
+                                status={item.status}
+                                displayStatus={item.computed_status || item.status}
+                                startTime={item.start_time}
+                                endTime={item.end_time}
+                                location={item.location}
+                                organizer={item.organizer}
+                                category={item.category?.name}
+                            />
+                        );
+                    })}
+                    {!isLoading && paginatedData.length === 0 && (
+                        <p className="col-span-full rounded-xl border-2 border-dashed py-12 text-center text-sm text-gray-500">
+                            {search || statusFilter ? "No events match your filters." : "No events yet."}
+                        </p>
+                    )}
+                </div>
+            )}
+
+            {viewMode === "card" && filteredData.length > pageSize && (
+                <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-sm text-gray-600">
+                    <span>
+                        Showing {pageIndex * pageSize + 1}–{Math.min((pageIndex + 1) * pageSize, filteredData.length)} of{" "}
+                        {filteredData.length}
+                    </span>
+                    <div className="flex items-center gap-2">
+                        <Button variant="outline" size="sm" disabled={pageIndex === 0} onClick={() => setPageIndex((i) => i - 1)}>
+                            <ChevronLeft className="h-4 w-4" /> Previous
+                        </Button>
+                        <span>
+                            Page {pageIndex + 1} of {Math.ceil(filteredData.length / pageSize)}
+                        </span>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={(pageIndex + 1) * pageSize >= filteredData.length}
+                            onClick={() => setPageIndex((i) => i + 1)}
+                        >
+                            Next <ChevronRight className="h-4 w-4" />
+                        </Button>
+                    </div>
                 </div>
             )}
         </TableLayout>

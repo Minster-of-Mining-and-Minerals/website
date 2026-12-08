@@ -36,7 +36,14 @@ export const getIconComponent = (iconName: string) => {
     return IconComponent || LinkIcon; // Fallback to LinkIcon if not found
 };
 
-const DEFAULT_FOOTER_DATA = {
+type FooterLinkView = { id: string; label: string; href: string };
+type FooterView = {
+    about: { logo: string; title: string };
+    sections: { id: string; title: string; links: FooterLinkView[] }[];
+    copyright: string;
+};
+
+const DEFAULT_FOOTER_DATA: FooterView = {
     about: {
         logo: "/logo-only.png",
         title: "Ministry of Mines",
@@ -82,7 +89,7 @@ const Footer = () => {
     const { data: socialMedias = [] } = useGetSocialMediasQuery();
     const { data: attachmentsResponse } = useGetAttachmentsQuery();
 
-    const footerData = useMemo(() => {
+    const footerData = useMemo((): FooterView => {
         if (!footers?.length) {
             return DEFAULT_FOOTER_DATA;
         }
@@ -94,7 +101,7 @@ const Footer = () => {
             logoUrl = getImageUrl(f.attachment, "large");
         }
 
-        const mappedSections = (f.sections || []).map((s: any, sectionIndex: number) => ({
+        const mappedSections: FooterView["sections"] = (f.sections || []).map((s: any, sectionIndex: number) => ({
             id: s.footer_section_id || `section-${sectionIndex}`,
             title: s.section_name,
             links: (s.links || []).map((l: any, linkIndex: number) => ({

@@ -12,7 +12,7 @@ export interface Role {
   name: string;
   description?: string;
   is_active: boolean;
-  rolePermissions: RolePermission[];
+  rolePermissions?: RolePermission[];
 }
 
 export interface CreateRolePayload {

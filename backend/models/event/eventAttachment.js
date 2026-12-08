@@ -34,6 +34,20 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: false,
       },
 
+      /** The image shown on event cards and first in the gallery. */
+      is_cover: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false,
+      },
+
+      /** Position in the gallery, as arranged by the admin. */
+      sort_order: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        defaultValue: 0,
+      },
+
       created_at: {
         type: DataTypes.DATE,
         defaultValue: DataTypes.NOW,

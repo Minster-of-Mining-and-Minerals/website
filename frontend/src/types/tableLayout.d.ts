@@ -14,7 +14,7 @@ export interface ActionButton {
   onClick: () => void
   disabled?: boolean
   loading?: boolean
-  permissions?: string[]
+  permissions?: import("@/lib/permissions").PermissionKey[]
 }
 
 export interface FilterField {
@@ -40,6 +40,8 @@ export interface PageLayoutProps {
   viewMode?: "table" | "card";
   viewModeOptions?: Array<"table" | "card">;
   onViewModeChange?: (mode: "table" | "card") => void;
+  /** Shows a spinner instead of the content while data loads. */
+  isLoading?: boolean;
 }
 export interface DetailPageLayoutProps {
   title: string

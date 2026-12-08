@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useGetEventsQuery } from "@/redux/api/eventApi";
 import { useGetEventCategoriesQuery } from "@/redux/api/eventCategoryApi";
 import EventCard from "@/components/pages/events-page-components/EventCard";
-import { extractExcerpt } from "@/utils/newsMapper";
+import { extractExcerpt, getCoverAttachment } from "@/utils/newsMapper";
 import { getImageUrl } from "@/utils/fileUrl";
 import { formatDate, formatTimeShort } from "@/utils/datetime";
 import PublicEmptyState from "@/components/common/PublicEmptyState";
@@ -117,7 +117,7 @@ const EventsPage = () => {
                     ) : (
                         filteredEvents.map((item: any) => {
                         const excerpt = extractExcerpt(item.content) || item.description || "";
-                        const attachment = item.attachments?.[0]?.attachment;
+                        const attachment = getCoverAttachment(item.attachments)?.attachment;
                         const mediaUrl = attachment?.file_path ? getImageUrl(attachment, "large") : null;
                         const media = mediaUrl ? { url: mediaUrl, type: "image" as "image" | "video" } : null; // assuming images for simplicity
                         

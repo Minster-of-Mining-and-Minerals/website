@@ -1,14 +1,14 @@
 const express = require("express");
 const router = express.Router();
-const dashboardController = require("../../controllers/system/dashboardController");
+const { getDashboardOverview } = require("../../controllers/system/dashboardOverviewController");
 const { authenticateToken, checkPermission } = require("../../middlewares/authMiddleware");
 
-// Retrieve dashboard analytics (Requires dashboard view permission)
+// Everything the dashboard page shows, for ?range=7|30|90 days
 router.get(
-  "/",
+  "/overview",
   authenticateToken,
   checkPermission("dashboard", "view"),
-  dashboardController.getDashboardAnalytics
+  getDashboardOverview
 );
 
 module.exports = router;

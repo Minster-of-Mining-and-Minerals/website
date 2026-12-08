@@ -6,7 +6,7 @@ export const getFileUrl = (filePath: string) => {
 export type ImageSize = "thumb" | "medium" | "large" | "original";
 
 export type AttachmentLike = {
-    file_path: string;
+    file_path?: string | null;
     file_path_thumb?: string | null;
     file_path_medium?: string | null;
     file_path_large?: string | null;

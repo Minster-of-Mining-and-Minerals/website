@@ -17,12 +17,12 @@ import {
 import { SnapshotSection } from "@/redux/types/snapshot";
 import { ImageUploadField, UploadedFileInfo } from "@/components/common/ImageUploadField";
 
-export default function SnapshotForm({ sector }: { sector: string }) {
+export default function SnapshotForm({ sector }: { sector: "mining" | "geothermal" | "petroleum" | "others" }) {
     const router = useRouter();
     const searchParams = useSearchParams();
     const editId = searchParams.get("id") || undefined;
     const isEditing = Boolean(editId);
-    let sectorRoute = sector;
+    let sectorRoute: string = sector;
 
     if (sector === "geothermal") {
         sectorRoute = "geology";

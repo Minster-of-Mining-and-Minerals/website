@@ -3,13 +3,14 @@ import { extractAllHeadlineAttachments } from '@/utils/newsMapper';
 import { toast } from 'sonner';
 import { Share2 } from 'lucide-react';
 
+/** Event attachment links have no category. */
 interface Attachment {
-    category: string;
-    attachment: {
+    category?: string;
+    attachment?: {
         attachment_id: string;
         file_name: string;
         file_path: string;
-    };
+    } | null;
 }
 
 interface EventMediaGalleryProps {

@@ -2,13 +2,15 @@
 import React from 'react';
 import { FileText, File } from 'lucide-react';
 
+/** A news or event attachment link (events have no category). */
 interface Attachment {
-    category: string;
-    attachment: {
+    category?: string;
+    is_cover?: boolean;
+    attachment?: {
         attachment_id: string;
         file_name: string;
         file_path: string;
-    };
+    } | null;
 }
 
 interface NewsDocumentsProps {
@@ -16,7 +18,10 @@ interface NewsDocumentsProps {
 }
 
 const NewsDocuments: React.FC<NewsDocumentsProps> = ({ attachments }) => {
-    const footerDocuments = attachments.filter(att => att.category === 'footer');
+    const footerDocuments = attachments.filter(
+        (att): att is Attachment & { attachment: NonNullable<Attachment["attachment"]> } =>
+            att.category === 'footer' && !!att.attachment
+    );
 
     if (footerDocuments.length === 0) return null;
 

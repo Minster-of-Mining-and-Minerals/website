@@ -1,4 +1,6 @@
 
+import type { AttachmentLike } from "@/utils/fileUrl";
+
 export interface CreateLeadershipPayload {
     header?: string;
     parent_id?: string | null;
@@ -16,7 +18,7 @@ export interface UpdateLeadershipPayload {
     title?: string;
     description?: string;
     level?: number;
-    attachment_ids?: string[];
+    attachments?: { attachment_id: string }[];
 }
 
 // Leadership type
@@ -29,7 +31,8 @@ export interface Leadership {
     description?: string;
     level: number;
     is_active: boolean;
-    attachments?: { attachment_id: string; file_path?: string }[];
+    /** One photo per person (a single record, despite the name). */
+    attachments?: { attachment_id: string; attachment?: AttachmentLike | null } | null;
     created_at: string;
     updated_at: string;
     deleted_at?: string | null;

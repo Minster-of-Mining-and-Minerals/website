@@ -21,7 +21,7 @@ const createBackgroundSchema = Joi.object({
         "string.empty": "Title is required.",
         "string.min": "Title must be at least 5 characters long.",
     }),
-    description: Joi.string().optional(),
+    description: Joi.string().allow("", null).optional(),
     icon: Joi.string().required(),
     content: Joi.string().required().messages({
         "string.empty": "Content is required.",
@@ -32,9 +32,9 @@ const createBackgroundSchema = Joi.object({
 // ================= UPDATE BACKGROUND =================
 const updateBackgroundSchema = Joi.object({
     title: Joi.string().min(5).optional(),
-    description: Joi.string().optional(),
+    description: Joi.string().allow("", null).optional(),
     icon: Joi.string().optional(),
-    content: Joi.string().optional(),
+    content: Joi.string().allow("").optional(),
     attachment_ids: Joi.array().items(uuidSchema).optional(),
 });
 

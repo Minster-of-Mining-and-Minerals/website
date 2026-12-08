@@ -1,3 +1,4 @@
+import type { PermissionKey } from "@/lib/permissions";
 import { baseApi } from "../baseApi";
 import { UserPosition, User } from "../types/user";
 import {
@@ -120,7 +121,7 @@ export const userApi = baseApi.injectEndpoints({
     /** ---------------------------
      * GET USER ROLES AND PERMISSIONS
      * --------------------------- */
-    getUserRolesAndPermissions: builder.query<{ permissions: string[], roles: string[] }, void>({
+    getUserRolesAndPermissions: builder.query<{ permissions: PermissionKey[], roles: string[] }, void>({
       query: () => "/users/profile/permissions",
       transformResponse: (response: any) => response.data ?? { permissions: [], roles: [] },
       providesTags: ["User"],

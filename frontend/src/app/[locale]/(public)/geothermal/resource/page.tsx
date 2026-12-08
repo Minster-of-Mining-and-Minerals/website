@@ -8,6 +8,17 @@ import { ResourcePageSkeleton } from '@/components/skeletons';
 import { useTranslations } from 'next-intl';
 import { getAttachmentUrl } from '@/utils/fileUrl';
 
+type ResourceFile = {
+    name: string;
+    type: string;
+    size: string;
+    url: string;
+    description: string;
+    attachmentId: string;
+    resourceId: string;
+    filePath?: string;
+};
+
 const ResourcePage = () => {
     const t = useTranslations("empty_state");
     // Fetch resources from API (filter by sector = mining)
@@ -100,12 +111,12 @@ const ResourcePage = () => {
     const resourceCategories = useMemo(() => {
         if (!resources) return [];
 
-        return resources.map((resource: any, index: number) => ({
+        return (resources as any[]).map((resource: any, index: number) => ({
             id: resource.resource_id || index,
             title: resource.title,
             icon: getCategoryIcon(resource.title),
             description: resource.description,
-            resources: resource.attachments?.map((attachment: any) => ({
+            resources: ((resource.attachments || []) as any[]).map((attachment: any): ResourceFile => ({
                 name: attachment.attachment?.file_name || 'Unnamed File',
                 type: getFileInfo(attachment.attachment?.file_name).type,
                 size: getFileInfo(attachment.attachment?.file_name).size,
@@ -114,7 +125,7 @@ const ResourcePage = () => {
                 attachmentId: attachment.attachment_id,
                 resourceId: resource.resource_id,
                 filePath: attachment.attachment?.file_path
-            })) || []
+            }))
         }));
     }, [resources]);
 

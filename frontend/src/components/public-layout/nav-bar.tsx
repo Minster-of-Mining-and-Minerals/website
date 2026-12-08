@@ -19,22 +19,7 @@ import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 
 import { useGetRoutesQuery } from "@/redux/api/routeApi";
-
-interface RouteTranslation {
-    language_code: string;
-    label: string;
-}
-
-interface Route {
-    route_id: string;
-    path: string | null;
-    parent_id: string | null;
-    order: number;
-    is_active: boolean;
-    show_in_navbar: boolean;
-    translations: RouteTranslation[];
-    children?: Route[];
-}
+import type { Route, RouteTranslation } from "@/redux/types/route";
 
 interface NavItem {
     name: string;
@@ -62,7 +47,7 @@ export default function PublicNavbar() {
     // BUILD NAV ITEMS (NO DUPLICATES)
     // =============================
     const navItems = useMemo(() => {
-        const getLabel = (translations: RouteTranslation[]) =>
+        const getLabel = (translations: RouteTranslation[] = []) =>
             translations?.find((t) => t.language_code === locale)?.label || "";
 
         // Create a Set to track route IDs that have been processed as children
@@ -106,7 +91,7 @@ export default function PublicNavbar() {
         const rootRoutes = routes.filter((route: Route) =>
             route.is_active &&
             route.show_in_navbar &&
-            route.parent_id === null &&
+            !route.parent_id &&
             (!route.children || route.children.length === 0) && // No children
             !processedChildIds.has(route.route_id) // Not a child of any parent
         );

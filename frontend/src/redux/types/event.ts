@@ -7,7 +7,13 @@ import { EventCategoryLink } from "./eventCategory";
 export interface EventAttachmentLink {
   attachment_id: string;
   attachment?: any;
+  /** The image shown on event cards. */
+  is_cover?: boolean;
+  sort_order?: number;
 }
+
+/** Event media as sent when saving: in order, with at most one cover. */
+export type EventAttachmentInput = string | { attachment_id: string; is_cover?: boolean };
 
 export interface Event {
   event_id: string;
@@ -69,7 +75,7 @@ export interface CreateEventPayload {
   organizer: string;
   content?: any;
 
-  attachments?: string[];   // attachment_ids
+  attachments?: EventAttachmentInput[];
   event_category_id?: string;  // event_category_id from standalone table
 
   publish_start?: string;
@@ -91,7 +97,8 @@ export interface UpdateEventPayload {
   organizer?: string;
   content?: any;
 
-  attachment_ids?: string[];
+  attachments?: EventAttachmentInput[];
+  attachment_ids?: EventAttachmentInput[];
   event_category_id?: string;  // replaces old category_ids array
 
   publish_start?: string;

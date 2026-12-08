@@ -37,4 +37,6 @@ export interface UpdateResourcePayload {
 
 export interface ResourceAccessPayload {
     resource_id: string;
+    attachment_id?: string;
+    access_type?: "view" | "download";
 }

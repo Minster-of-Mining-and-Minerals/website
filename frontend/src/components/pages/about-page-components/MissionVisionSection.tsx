@@ -3,7 +3,9 @@ import { useGetStrategiesQuery } from "@/redux/api/strategyApi";
 import InfoCard from "./InfoCard";
 import { getImageUrl } from "@/utils/fileUrl";
 import PublicEmptyState from "@/components/common/PublicEmptyState";
+import * as LucideIcons from "lucide-react";
 import { Target } from "lucide-react";
+import { parseCoreValue } from "@/utils/coreValue";
 import { AboutSectionsSkeleton } from "@/components/skeletons";
 import { useTranslations } from "next-intl";
 
@@ -71,7 +73,7 @@ export default function VisionMissionValues() {
             ? getImageUrl(coreValuesSection.attachment, "large")
             : "/icons/diamond.png",
         title: "Values",
-        values: coreValuesSection?.core_values?.map(v => v.content) || [],
+        values: (coreValuesSection?.core_values ?? []).map((v) => ({ ...parseCoreValue(v), icon: v.icon ?? "" })),
     };
 
     return (
@@ -115,10 +117,27 @@ export default function VisionMissionValues() {
                             <div className="grid md:grid-cols-12 grid-cols-1">
                                 <div className="md:col-span-1 hidden md:block">
                                 </div>
-                                <ul className="md:col-span-11 col-span-1 grid grid-cols-1 sm:grid-cols-2 gap-y-3 gap-x-20 list-disc pl-6 md:outline-none text-left">
-                                    {coreValues.values.map((value, index) => (
-                                        <li key={index}>{value}</li>
-                                    ))}
+                                <ul className="md:col-span-11 col-span-1 grid grid-cols-1 sm:grid-cols-2 gap-y-5 gap-x-12 text-left">
+                                    {coreValues.values.map((value, index) => {
+                                        const Icon = value.icon
+                                            ? (LucideIcons as unknown as Record<string, React.ComponentType<{ className?: string }>>)[value.icon]
+                                            : undefined;
+                                        return (
+                                            <li key={index} className="flex gap-3">
+                                                {Icon ? (
+                                                    <span className="mt-0.5 flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-golden-dark/10 text-golden-dark">
+                                                        <Icon className="h-5 w-5" />
+                                                    </span>
+                                                ) : (
+                                                    <span aria-hidden className="mt-2.5 h-2 w-2 flex-none rounded-full bg-golden-dark" />
+                                                )}
+                                                <span>
+                                                    <strong className="block text-teal-900">{value.name}</strong>
+                                                    {value.text && <span className="whitespace-pre-line">{value.text}</span>}
+                                                </span>
+                                            </li>
+                                        );
+                                    })}
                                 </ul>
                             </div>
                         </InfoCard>

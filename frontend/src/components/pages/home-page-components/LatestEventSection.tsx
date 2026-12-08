@@ -9,7 +9,7 @@ import { Button } from "../../ui/button";
 import { useGetEventsQuery } from "@/redux/api/eventApi";
 import { getImageUrl } from "@/utils/fileUrl";
 import Link from "next/link";
-import { extractExcerpt } from "@/utils/newsMapper";
+import { extractExcerpt, getCoverAttachment } from "@/utils/newsMapper";
 import { formatDate, formatTimeShort } from "@/utils/datetime";
 
 type EventItem = {
@@ -39,7 +39,7 @@ export default function LatestEventSection() {
             upcomingEvents.sort((a: any, b: any) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime());
 
             const mapped: EventItem[] = upcomingEvents.slice(0, 6).map((e: any) => {
-                const attachment = e.attachments?.[0]?.attachment;
+                const attachment = getCoverAttachment(e.attachments)?.attachment;
                 
                 return {
                     id: e.event_id,
@@ -57,7 +57,7 @@ export default function LatestEventSection() {
             if (mapped.length === 0) {
                  const recentEvents = [...apiEvents].sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
                  const recentMapped: EventItem[] = recentEvents.slice(0, 6).map((e: any) => {
-                    const attachment = e.attachments?.[0]?.attachment;
+                    const attachment = getCoverAttachment(e.attachments)?.attachment;
                     
                     return {
                         id: e.event_id,

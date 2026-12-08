@@ -235,7 +235,7 @@ export default function MiningApplicationProcessForm() {
             objectives: objectives.map(o => o.text).filter(t => t.trim() !== ""),
             application_types: applicationTypes.map(t => ({
                 title: t.title.trim(),
-                icon: t.icon.trim() || undefined,
+                icon: t.icon.trim() || "file-text", // the column is required
                 action_label: t.action_label.trim(),
                 action_url: t.action_url.trim(),
                 color: t.color.trim() || undefined,

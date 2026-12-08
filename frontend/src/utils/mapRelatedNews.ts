@@ -3,10 +3,8 @@ import { extractExcerpt, extractHeadlineImage } from "./newsMapper";
 export const mapRelatedNews = (relatedNews: any) => {
     return (relatedNews || []).map((item: any) => {
         // extract first headline image
-        console.log("item", item)
         const headlineMedia = extractHeadlineImage(item.attachments);
 
-        console.log("headlineMedia", headlineMedia)
         // extract description from content using utility
         const description = extractExcerpt(item.content, 150);
 

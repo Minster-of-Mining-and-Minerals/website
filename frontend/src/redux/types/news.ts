@@ -32,6 +32,8 @@ export interface News {
     user_reaction?: "like" | "dislike" | null;
     status: "draft" | "published" | "archived";
     published_at?: string;
+    /** Only on the single-article response. */
+    relatedNews?: News[];
 }
 
 type QuillDelta = {

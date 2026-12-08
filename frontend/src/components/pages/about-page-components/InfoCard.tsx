@@ -13,7 +13,6 @@ export default function InfoCard({
     children: React.ReactNode;
     center?: boolean;
 }) {
-    console.log("image: ", icon)
     return (
         <motion.div
             initial={{ opacity: 0, y: 20 }}

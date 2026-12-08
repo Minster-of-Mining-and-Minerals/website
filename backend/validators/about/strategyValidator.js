@@ -4,15 +4,16 @@ const Joi = require("joi");
 // =================== Core Value Schema ===================
 const coreValueSchema = Joi.object({
   title: Joi.string().min(2).max(255).required(),
-  content: Joi.string().optional(),
+  content: Joi.string().allow("", null).optional(),
+  icon: Joi.string().max(255).allow("", null).optional(), // Lucide icon name
 });
 
 // =================== Section Schema ===================
 const sectionSchema = Joi.object({
   type: Joi.string().valid("mission", "vision", "core_values").required(),
   title: Joi.string().min(2).max(255).required(),
-  attachment_id: Joi.string().guid({ version: "uuidv4" }).required(), // required UUID
-  content: Joi.string().optional(),
+  attachment_id: Joi.string().guid({ version: "uuidv4" }).required(), // icon image (required by the table)
+  content: Joi.string().allow("", null).optional(),
   core_values: Joi.when("type", {
     is: "core_values",
     then: Joi.array().items(coreValueSchema).required(),
@@ -23,14 +24,14 @@ const sectionSchema = Joi.object({
 // =================== Create Strategy Schema ===================
 const createStrategySchema = Joi.object({
   title: Joi.string().min(2).max(255).required(),
-  description: Joi.string().optional(),
+  description: Joi.string().allow("", null).optional(),
   sections: Joi.array().items(sectionSchema).optional(),
 });
 
 // =================== Update Strategy Schema ===================
 const updateStrategySchema = Joi.object({
   title: Joi.string().min(2).max(255).optional(),
-  description: Joi.string().optional(),
+  description: Joi.string().allow("", null).optional(),
   sections: Joi.array().items(sectionSchema).optional(),
 });
 

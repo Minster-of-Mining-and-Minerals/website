@@ -14,6 +14,15 @@ const uuidSchema = Joi.string()
     "any.invalid": "Must be a valid UUID.",
   });
 
+/** One event file: a plain id (older clients) or { attachment_id, is_cover }. */
+const eventAttachmentSchema = Joi.alternatives().try(
+  uuidSchema,
+  Joi.object({
+    attachment_id: uuidSchema.required(),
+    is_cover: Joi.boolean().optional(),
+  }),
+);
+
 /* ================= CREATE EVENT ================= */
 
 const createEventSchema = Joi.object({
@@ -31,7 +40,7 @@ const createEventSchema = Joi.object({
 
   content: Joi.alternatives().try(Joi.string(), Joi.object()).optional(),
 
-  attachments: Joi.array().items(uuidSchema).optional().default([]),
+  attachments: Joi.array().items(eventAttachmentSchema).optional().default([]),
   event_category_id: uuidSchema.optional().allow(null),
 
   publish_start: Joi.date().iso().optional(),
@@ -67,8 +76,8 @@ const updateEventSchema = Joi.object({
 
   content: Joi.alternatives().try(Joi.string(), Joi.object()).optional(),
 
-  attachment_ids: Joi.array().items(uuidSchema).optional(),
-  attachments: Joi.array().items(uuidSchema).optional(),
+  attachment_ids: Joi.array().items(eventAttachmentSchema).optional(),
+  attachments: Joi.array().items(eventAttachmentSchema).optional(),
   event_category_id: uuidSchema.optional().allow(null),
 
   publish_start: Joi.date().iso().optional(),

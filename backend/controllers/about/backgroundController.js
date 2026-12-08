@@ -37,11 +37,12 @@ const createBackground = async (req, res) => {
 
         // Attachments
         if (Array.isArray(attachments) && attachments.length > 0) {
-            const attachmentRows = attachments.map(({ attachment_id }) => ({
+            const attachmentRows = attachments.map(({ attachment_id }, i) => ({
                 background_attachment_id: uuidv4(),
                 background_id: background.background_id,
                 attachment_id,
-                created_at: new Date(),
+                // one ms apart so the order (front, back) is kept
+                created_at: new Date(Date.now() + i),
             }));
 
             await BackgroundAttachment.bulkCreate(attachmentRows, { transaction: t });
@@ -77,7 +78,10 @@ const getAllBackgrounds = async (req, res) => {
                     include: [{ model: Attachment, as: "attachment" }],
                 },
             ],
-            order: [["created_at", "DESC"]],
+            order: [
+                ["created_at", "DESC"],
+                [{ model: BackgroundAttachment, as: "attachments" }, "created_at", "ASC"],
+            ],
         });
 
         return res.status(200).json({
@@ -114,6 +118,7 @@ const getBackgroundById = async (req, res) => {
                     include: [{ model: Attachment, as: "attachment" }],
                 },
             ],
+            order: [[{ model: BackgroundAttachment, as: "attachments" }, "created_at", "ASC"]],
         });
 
         if (!background) {
@@ -156,11 +161,12 @@ const updateBackground = async (req, res) => {
         if (Array.isArray(attachment_ids)) {
             await BackgroundAttachment.destroy({ where: { background_id: id }, transaction: t });
 
-            const attachmentRows = attachment_ids.map((attachment_id) => ({
+            const attachmentRows = attachment_ids.map((attachment_id, i) => ({
                 background_attachment_id: uuidv4(),
                 background_id: id,
                 attachment_id,
-                created_at: new Date(),
+                // one ms apart so the order (front, back) is kept
+                created_at: new Date(Date.now() + i),
             }));
 
             await BackgroundAttachment.bulkCreate(attachmentRows, { transaction: t });

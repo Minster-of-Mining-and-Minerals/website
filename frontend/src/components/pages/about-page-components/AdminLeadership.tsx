@@ -1,380 +1,550 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { Loader2, Plus, Users } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import {
-    Collapsible,
-    CollapsibleContent,
-    CollapsibleTrigger,
-} from "@/components/ui/collapsible";
-import { Plus, Trash2, ChevronDown, ChevronUp, Upload, Image as ImageIcon } from "lucide-react";
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog";
+import { ImageUploadField, UploadedFileInfo } from "@/components/common/ImageUploadField";
 import {
     useGetLeadershipsQuery,
     useCreateLeadershipMutation,
     useUpdateLeadershipMutation,
     useDeleteLeadershipMutation,
 } from "@/redux/api/leadershipApi";
-import { ImageUploadField, UploadedFileInfo } from "@/components/common/ImageUploadField";
+import type { Leadership } from "@/redux/types/leadership";
+import { getImageUrl } from "@/utils/fileUrl";
 
-export type LeaderNode = {
+/** Id used for the one person being added and not yet saved. */
+const NEW_ID = "__new__";
+
+type Person = {
     id: string;
+    parentId: string | null;
     level: number;
     name: string;
     title: string;
-    fullDescription: string;
+    description: string;
     header?: string;
-    children?: LeaderNode[];
-    parent_id?: string | null;
-    leadership_id?: string;
-    attachment_id?: string; // store uploaded image ID
-    image?: string;         // store previewUrl
+    attachmentId?: string;
+    photo?: string;
+    isNew?: boolean;
 };
 
-export default function LeadershipAdminPage() {
-    const { data: leaderships, isLoading } = useGetLeadershipsQuery();
-    const [createLeadership] = useCreateLeadershipMutation();
-    const [updateLeadership] = useUpdateLeadershipMutation();
-    const [deleteLeadership] = useDeleteLeadershipMutation();
+type Draft = Pick<Person, "name" | "title" | "description" | "parentId" | "attachmentId">;
 
-    const [tree, setTree] = useState<LeaderNode | null>(null);
-    const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
-    const [draftNode, setDraftNode] = useState<LeaderNode | null>(null);
+const initials = (name: string) =>
+    name
+        .replace(/^HE\.?\s*/i, "")
+        .replace(/^(Engineer|Eng\.|Dr\.?)\s*/i, "")
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((w) => w[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase();
 
-    const generateId = () => `leader-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+const toPerson = (l: Leadership): Person => {
+    const attachment = l.attachments?.attachment;
+    return {
+        id: l.leadership_id,
+        parentId: l.parent_id ?? null,
+        level: l.level,
+        name: l.name,
+        title: l.title,
+        description: l.description ?? "",
+        header: l.header,
+        attachmentId: l.attachments?.attachment_id ?? undefined,
+        photo: attachment?.file_path ? getImageUrl(attachment, "thumb") : undefined,
+    };
+};
 
-    useEffect(() => {
-        if (!isLoading && leaderships) {
-            if (leaderships.length === 0) {
-                setTree({
-                    id: generateId(),
-                    level: 1,
-                    name: "",
-                    title: "",
-                    image: "",
-                    fullDescription: "",
-                    children: [],
-                });
-            } else {
-                const mapNode = (item: any): LeaderNode => {
-                    const attachment = item.attachments?.attachment;
+const draftOf = (p: Person): Draft => ({
+    name: p.name,
+    title: p.title,
+    description: p.description,
+    parentId: p.parentId,
+    attachmentId: p.attachmentId,
+});
 
-                    return {
-                        id: item.leadership_id,
-                        leadership_id: item.leadership_id,
-                        parent_id: item.parent_id,
-                        level: item.level,
-                        name: item.name,
-                        title: item.title,
-                        fullDescription: item.description || "",
-                        header: item.header,
-                        children: [],
+export default function AdminLeadership() {
+    const { data, isLoading, isError } = useGetLeadershipsQuery();
+    const [createLeadership, { isLoading: isCreating }] = useCreateLeadershipMutation();
+    const [updateLeadership, { isLoading: isUpdating }] = useUpdateLeadershipMutation();
+    const [deleteLeadership, { isLoading: isDeleting }] = useDeleteLeadershipMutation();
 
-                        // ✅ THIS IS THE FIX
-                        attachment_id: attachment?.attachment_id || undefined,
-                    };
-                };
+    // The person being added, if any (only one at a time).
+    const [newPerson, setNewPerson] = useState<Person | null>(null);
+    const [selectedId, setSelectedId] = useState<string | null>(null);
+    const [draft, setDraft] = useState<Draft | null>(null);
+    const [confirmDelete, setConfirmDelete] = useState(false);
+    const editRef = useRef<HTMLElement>(null);
 
-                const nodeMap: Record<string, LeaderNode> = {};
-                leaderships.forEach((l: any) => { nodeMap[l.leadership_id] = mapNode(l); });
-
-                const roots: LeaderNode[] = [];
-                leaderships.forEach((l: any) => {
-                    if (l.parent_id && nodeMap[l.parent_id]) {
-                        nodeMap[l.parent_id].children = nodeMap[l.parent_id].children || [];
-                        nodeMap[l.parent_id].children.push(nodeMap[l.leadership_id]);
-                    } else {
-                        roots.push(nodeMap[l.leadership_id]);
-                    }
-                });
-
-                setTree(roots[0] || null);
-            }
+    // On narrow screens the form sits under the chart: bring it into view.
+    const showForm = () => {
+        if (typeof window !== "undefined" && window.innerWidth < 1024) {
+            setTimeout(() => editRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
         }
-    }, [leaderships, isLoading]);
-
-    if (!tree) return <div>Loading...</div>;
-
-    const findNodeById = (node: LeaderNode, id: string): LeaderNode | null => {
-        if (node.id === id) return node;
-        for (const child of node.children || []) {
-            const found = findNodeById(child, id);
-            if (found) return found;
-        }
-        return null;
     };
 
-    const addChildNode = (parentId: string) => {
-        const parent = findNodeById(tree!, parentId);
-        if (!parent) return;
+    // Saved people, oldest first, plus the unsaved new one.
+    const people = useMemo(() => {
+        const saved = [...(data ?? [])]
+            .sort((a, b) => a.created_at.localeCompare(b.created_at))
+            .map(toPerson);
+        return newPerson ? [...saved, newPerson] : saved;
+    }, [data, newPerson]);
 
-        const newNode: LeaderNode = {
-            id: generateId(),
-            level: parent.level + 1,
+    const byId = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
+    const childrenOf = (id: string | null) => people.filter((p) => p.parentId === id);
+    const roots = people.filter((p) => !p.parentId || !byId.has(p.parentId));
+
+    // Default to the top person once data is in.
+    const currentId = selectedId && byId.has(selectedId) ? selectedId : roots[0]?.id ?? null;
+    const selected = currentId ? byId.get(currentId) ?? null : null;
+    const form: Draft | null = selected ? draft ?? draftOf(selected) : null;
+
+    const descendantsOf = (id: string): Set<string> => {
+        const out = new Set<string>();
+        const walk = (pid: string) =>
+            childrenOf(pid).forEach((c) => {
+                out.add(c.id);
+                walk(c.id);
+            });
+        walk(id);
+        return out;
+    };
+
+    const select = (id: string) => {
+        if (id === currentId) return;
+        if (newPerson && id !== NEW_ID) setNewPerson(null); // leaving an unsaved new person drops it
+        setSelectedId(id);
+        setDraft(null);
+        showForm();
+    };
+
+    const addUnder = (parent: Person | null) => {
+        const person: Person = {
+            id: NEW_ID,
+            parentId: parent?.id ?? null,
+            level: parent ? parent.level + 1 : 1,
             name: "",
             title: "",
-            fullDescription: "",
-            parent_id: parentId,
-            children: [],
+            description: "",
+            header: parent?.header ?? "Ministry of Mines",
+            isNew: true,
         };
-
-        setTree(prev => addNodeRecursively(prev!, parentId, newNode));
+        setNewPerson(person);
+        setSelectedId(NEW_ID);
+        setDraft(draftOf(person));
+        showForm();
     };
 
-    const addNodeRecursively = (node: LeaderNode, parentId: string, newNode: LeaderNode): LeaderNode => {
-        if (node.id === parentId) {
-            return { ...node, children: [...(node.children || []), newNode] };
+    const change = (fields: Partial<Draft>) => {
+        if (!form) return;
+        setDraft({ ...form, ...fields });
+    };
+
+    const dirty =
+        !!selected &&
+        !!form &&
+        (selected.isNew ||
+            form.name !== selected.name ||
+            form.title !== selected.title ||
+            form.description !== selected.description ||
+            form.parentId !== selected.parentId ||
+            form.attachmentId !== selected.attachmentId);
+
+    // Levels start at 1 for the top person (the backend requires level >= 1).
+    const levelFor = (parentId: string | null) => (parentId ? (byId.get(parentId)?.level ?? 1) + 1 : 1);
+
+    const save = async () => {
+        if (!selected || !form) return;
+        if (!form.name.trim() || !form.title.trim()) {
+            toast.error("Name and title are required.");
+            return;
         }
-        return {
-            ...node,
-            children: node.children?.map(child => addNodeRecursively(child, parentId, newNode)),
+        const body = {
+            name: form.name.trim(),
+            title: form.title.trim(),
+            description: form.description,
+            parent_id: form.parentId,
+            level: levelFor(form.parentId),
+            header: selected.header || "Ministry of Mines",
+            attachments: form.attachmentId ? [{ attachment_id: form.attachmentId }] : [],
         };
-    };
-
-    const deleteNode = async (nodeId: string) => {
-        const nodeToDelete = findNodeById(tree!, nodeId);
-
-        if (nodeToDelete?.leadership_id) {
-            await deleteLeadership(nodeToDelete.leadership_id);
+        try {
+            if (selected.isNew) {
+                const created = await createLeadership(body).unwrap();
+                setNewPerson(null);
+                setSelectedId(created.leadership_id);
+                toast.success(`${body.name} added`);
+            } else {
+                await updateLeadership({ id: selected.id, data: body }).unwrap();
+                toast.success("Changes saved");
+            }
+            setDraft(null);
+        } catch {
+            toast.error("Could not save. Please try again.");
         }
-
-        setTree(prev => deleteNodeRecursively(prev!, nodeId));
     };
 
-    const deleteNodeRecursively = (node: LeaderNode, nodeId: string): LeaderNode | null => {
-        if (node.id === nodeId) return null;
-        return {
-            ...node,
-            children: node.children?.map(child => deleteNodeRecursively(child, nodeId)).filter(Boolean) as LeaderNode[],
-        };
+    const discard = () => {
+        if (selected?.isNew) {
+            setNewPerson(null);
+            setSelectedId(selected.parentId);
+        }
+        setDraft(null);
     };
 
-    const createNode = async (node: LeaderNode) => {
-        const created = await createLeadership({
-            name: node.name,
-            title: node.title,
-            description: node.fullDescription,
-            parent_id: node.parent_id || null,
-            header: node.header || "Ministry of Mines",
-            level: node.level,
-            attachments: node.attachment_id ? [{ attachment_id: node.attachment_id }] : [],
-        });
-
-        const updatedNode: LeaderNode = { ...node, leadership_id: created.leadership_id };
-        setTree(prev => updateNodeRecursively(prev!, node.id, { leadership_id: updatedNode.leadership_id }));
+    // The photo field uploads and deletes files right away, so store the
+    // change on a saved person immediately to keep the record pointing at a real file.
+    const changePhoto = async (_ids: string[], files?: UploadedFileInfo[]) => {
+        const attachmentId = files?.[0]?.attachment_id;
+        change({ attachmentId });
+        if (!selected || selected.isNew) return;
+        try {
+            await updateLeadership({
+                id: selected.id,
+                data: { attachments: attachmentId ? [{ attachment_id: attachmentId }] : [] },
+            }).unwrap();
+        } catch {
+            toast.error("Photo changed but could not be saved to this person.");
+        }
     };
 
-    const updateNode = async (node: LeaderNode, updatedFields: Partial<LeaderNode>) => {
-        const updatedNode = { ...node, ...updatedFields };
-
-        setTree(prev => updateNodeRecursively(prev!, node.id, updatedFields));
-        if (!node.leadership_id) return;
-
-        await updateLeadership({
-            id: node.leadership_id,
-            data: {
-                name: updatedNode.name,
-                title: updatedNode.title,
-                description: updatedNode.fullDescription,
-                parent_id: updatedNode.parent_id,
-                header: updatedNode.header,
-                attachments: updatedNode.attachment_id
-                    ? [{ attachment_id: updatedNode.attachment_id }]
-                    : [],
-            },
-        });
+    const remove = async () => {
+        if (!selected) return;
+        if (selected.isNew) {
+            discard();
+            setConfirmDelete(false);
+            return;
+        }
+        try {
+            await deleteLeadership(selected.id).unwrap();
+            toast.success(`${selected.name} removed`);
+            setSelectedId(selected.parentId);
+            setDraft(null);
+        } catch {
+            toast.error("Could not delete. Please try again.");
+        }
+        setConfirmDelete(false);
     };
 
-    const updateNodeRecursively = (node: LeaderNode, nodeId: string, updatedFields: Partial<LeaderNode>): LeaderNode => {
-        if (node.id === nodeId) return { ...node, ...updatedFields };
-        return { ...node, children: node.children?.map(child => updateNodeRecursively(child, nodeId, updatedFields)) };
-    };
+    if (isLoading) {
+        return (
+            <div className="flex items-center justify-center rounded-xl border border-[#E6E8EC] bg-white py-24">
+                <Loader2 className="h-6 w-6 animate-spin text-[#8C6A0A]" />
+            </div>
+        );
+    }
+
+    if (isError) {
+        return (
+            <div className="rounded-xl border border-[#E6E8EC] bg-white p-10 text-center text-[#5B6672]">
+                Could not load the leadership list. Refresh the page to try again.
+            </div>
+        );
+    }
+
+    const hasChildren = selected ? childrenOf(selected.id).length > 0 : false;
+    const blocked = selected ? descendantsOf(selected.id) : new Set<string>();
+    const parentOptions = people.filter((p) => !p.isNew && p.id !== selected?.id && !blocked.has(p.id));
+    const saving = isCreating || isUpdating;
 
     return (
-        <div className="py-6 mx-auto">
-            <NodeEditor
-                node={tree}
-                addChildNode={addChildNode}
-                deleteNode={deleteNode}
-                updateNode={updateNode}
-                createNode={createNode}
-            />
-        </div>
-    );
-}
-
-/* =====================================================
-   NODE EDITOR
-===================================================== */
-type NodeEditorProps = {
-    node: LeaderNode;
-    addChildNode: (id: string) => void;
-    deleteNode: (id: string) => void;
-    updateNode: (node: LeaderNode, fields: Partial<LeaderNode>) => void;
-    createNode: (node: LeaderNode) => void;
-};
-
-function NodeEditor({ node, addChildNode, deleteNode, updateNode, createNode }: NodeEditorProps) {
-    const [isOpen, setIsOpen] = useState(true);
-    const isNew = !node.leadership_id;
-
-    return (
-        <div className="w-full">
-            <Card className="overflow-hidden w-full py-0">
-                <Collapsible open={isOpen} onOpenChange={setIsOpen}>
-                    <NodeHeader
-                        node={node}
-                        isOpen={isOpen}
-                        addChildNode={addChildNode}
-                        deleteNode={deleteNode}
-                        createNode={createNode}
-                        isNew={isNew}
-                    />
-                    <CollapsibleContent>
-                        <CardContent className="px-4 space-y-6 bg-white py-6">
-                            <NodeBasicInfo node={node} updateNode={updateNode} />
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                <NodeImageUpload node={node} updateNode={updateNode} />
-                                <NodeDescription node={node} updateNode={updateNode} />
-                            </div>
-                        </CardContent>
-                    </CollapsibleContent>
-                </Collapsible>
-            </Card>
-
-            {node.children?.length > 0 && (
-                <div className="ml-8 mt-4 border-l-2 border-gray-100 pl-6">
-                    {node.children.map(child => (
-                        <NodeEditor
-                            key={child.id}
-                            node={child}
-                            addChildNode={addChildNode}
-                            deleteNode={deleteNode}
-                            updateNode={updateNode}
-                            createNode={createNode}
-                        />
-                    ))}
+        <div className="flex flex-wrap items-start gap-5">
+            {/* Chart: looks like the public page, and is how you pick a person */}
+            <section
+                aria-label="Leadership chart"
+                className="min-w-0 flex-[1.3_1_460px] overflow-hidden rounded-xl border border-[#E6E8EC] bg-white"
+            >
+                <div className="border-b border-[#EEF0F3] px-5 py-4">
+                    <h2 className="text-lg font-bold text-[#0B2A40]">Leadership</h2>
+                    <p className="mt-1 text-sm text-[#5B6672]">
+                        Looks like the public page. Click a person to edit;{" "}
+                        <strong className="text-[#8C6A0A]">+</strong> under a card adds someone who reports to them.
+                    </p>
                 </div>
-            )}
-        </div>
-    );
-}
-
-/* =====================================================
-   NODE HEADER
-===================================================== */
-function NodeHeader({ node, isOpen, addChildNode, deleteNode, createNode, isNew }: any) {
-    return (
-        <CardHeader className="bg-golden-dark20 py-3">
-            <div className="flex justify-between items-center">
-                <div className="flex items-center gap-3">
-                    <CollapsibleTrigger asChild>
-                        <Button variant="ghost" size="sm" className="p-0 h-8 w-8">
-                            {isOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                        </Button>
-                    </CollapsibleTrigger>
-
-                    <div>
-                        <CardTitle className="text-base font-semibold text-[#073954]">
-                            {node.name || "New Leader"}
-                        </CardTitle>
-                        <p className="text-xs text-gray-500">{node.title || "No Title"}</p>
-                    </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                    {isNew ? (
-                        <>
+                <div className="overflow-x-auto bg-[#FAFBFC] px-3 py-8">
+                    {roots.length === 0 ? (
+                        <div className="flex flex-col items-center gap-3 py-10 text-center">
+                            <Users className="h-10 w-10 text-[#9AA3AD]" aria-hidden />
+                            <p className="text-[#5B6672]">No one is listed yet.</p>
                             <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => createNode(node)}
+                                onClick={() => addUnder(null)}
+                                className="bg-[#8C6A0A] text-white hover:bg-[#6B5108]"
                             >
-                                Create
+                                <Plus className="mr-1 h-4 w-4" /> Add the Minister
                             </Button>
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => deleteNode(node.id)}
-                            >
-                                Cancel
-                            </Button></>
-
+                        </div>
                     ) : (
-                        <>
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-8 bg-golden-dark text-white hover:bg-golden-darkHover hover:text-white"
-                                onClick={() => addChildNode(node.id)}
-                            >
-                                <Plus className="h-3.5 w-3.5 mr-1" />
-                                Add Child
-                            </Button>
-                            {node.level !== 0 && (
-                                <Button variant="destructive" size="sm" onClick={() => deleteNode(node.id)}>
-                                    <Trash2 className="h-3.5 w-3.5 mr-1" />
-                                    Delete
-                                </Button>
-                            )}
-                        </>
+                        <div className="mx-auto flex w-max min-w-full justify-center gap-6">
+                            {roots.map((r) => (
+                                <ChartNode
+                                    key={r.id}
+                                    person={r}
+                                    childrenOf={childrenOf}
+                                    selectedId={currentId}
+                                    onSelect={select}
+                                    onAdd={addUnder}
+                                    canAdd={!newPerson}
+                                />
+                            ))}
+                        </div>
                     )}
                 </div>
-            </div>
-        </CardHeader>
-    );
-}
+            </section>
 
-/* =====================================================
-   BASIC INFO / IMAGE / DESCRIPTION
-===================================================== */
-function NodeBasicInfo({ node, updateNode }: any) {
-    return (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="flex flex-col gap-2">
-                <Label>Name</Label>
-                <Input value={node.name} onChange={(e) => updateNode(node, { name: e.target.value })} />
-            </div>
-            <div className="flex flex-col gap-2">
-                <Label>Title</Label>
-                <Input value={node.title} onChange={(e) => updateNode(node, { title: e.target.value })} />
-            </div>
+            {/* Edit panel */}
+            {selected && form && (
+                <section
+                    ref={editRef}
+                    aria-label="Edit person"
+                    className="min-w-0 flex-[1_1_300px] rounded-xl border border-[#E6E8EC] bg-white"
+                >
+                    <div className="flex items-center justify-between border-b border-[#EEF0F3] px-5 py-3">
+                        <span className="text-xs font-bold uppercase tracking-wide text-[#5B6672]">
+                            {selected.isNew ? "New person" : "Editing"}
+                        </span>
+                        {dirty && !selected.isNew && (
+                            <span className="rounded-full bg-[#FDF1DC] px-2 py-0.5 text-xs font-bold text-[#7A3E00]">
+                                Unsaved changes
+                            </span>
+                        )}
+                    </div>
+                    <div className="space-y-4 p-5">
+                        <ImageUploadField
+                            key={selected.id}
+                            id={`leader-photo-${selected.id}`}
+                            label="Photo"
+                            value={form.attachmentId ? [form.attachmentId] : []}
+                            onChange={changePhoto}
+                            category="profile"
+                            className="md:col-span-1"
+                            fieldClass="p-3"
+                        />
+                        <div className="space-y-1.5">
+                            <Label htmlFor="leader-name">Name</Label>
+                            <Input
+                                id="leader-name"
+                                value={form.name}
+                                placeholder="e.g. HE. Full Name"
+                                onChange={(e) => change({ name: e.target.value })}
+                            />
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="leader-title">Title</Label>
+                            <Input
+                                id="leader-title"
+                                value={form.title}
+                                placeholder="e.g. State Minister"
+                                onChange={(e) => change({ title: e.target.value })}
+                            />
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label>Reports to</Label>
+                            {selected.parentId === null ? (
+                                <p className="rounded-md border border-[#E6E8EC] bg-[#F7F8FA] px-3 py-2 text-sm text-[#5B6672]">
+                                    Nobody, top of the chart
+                                </p>
+                            ) : (
+                                <Select
+                                    value={form.parentId ?? undefined}
+                                    onValueChange={(v) => change({ parentId: v })}
+                                >
+                                    <SelectTrigger className="w-full min-w-0 overflow-hidden [&>span]:truncate">
+                                        <SelectValue placeholder="Choose a person" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {parentOptions.map((p) => (
+                                            <SelectItem key={p.id} value={p.id}>
+                                                {p.name} · {p.title}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            )}
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="leader-desc">Description</Label>
+                            <Textarea
+                                id="leader-desc"
+                                value={form.description}
+                                rows={4}
+                                onChange={(e) => change({ description: e.target.value })}
+                            />
+                        </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 border-t border-[#EEF0F3] px-5 py-3">
+                        <Button
+                            variant="ghost"
+                            className="px-0 text-[#B42318] hover:bg-transparent hover:text-[#8A1C12]"
+                            onClick={() => (selected.isNew ? discard() : setConfirmDelete(true))}
+                        >
+                            {selected.isNew ? "Cancel" : "Delete"}
+                        </Button>
+                        <div className="flex gap-2">
+                            {dirty && !selected.isNew && (
+                                <Button variant="outline" onClick={discard} disabled={saving}>
+                                    Discard
+                                </Button>
+                            )}
+                            <Button
+                                onClick={save}
+                                disabled={!dirty || saving}
+                                className="bg-[#8C6A0A] text-white hover:bg-[#6B5108]"
+                            >
+                                {saving && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
+                                {selected.isNew ? "Add person" : "Save"}
+                            </Button>
+                        </div>
+                    </div>
+                </section>
+            )}
+
+            <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>
+                            {hasChildren ? "Can't delete yet" : `Delete ${selected?.name}?`}
+                        </DialogTitle>
+                        <DialogDescription>
+                            {hasChildren
+                                ? "Other people report to this person. Move them under someone else (Reports to) or delete them first."
+                                : "They will be removed from the public About page."}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setConfirmDelete(false)}>
+                            {hasChildren ? "OK" : "Cancel"}
+                        </Button>
+                        {!hasChildren && (
+                            <Button variant="destructive" onClick={remove} disabled={isDeleting}>
+                                {isDeleting && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
+                                Delete
+                            </Button>
+                        )}
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }
 
-/* =====================================================
-   IMAGE UPLOAD
-===================================================== */
-function NodeImageUpload({ node, updateNode }: any) {
-    const handleChange = (ids: string[], files?: UploadedFileInfo[]) => {
-        const fileInfo = files?.[0]; // single image only
-        updateNode(node, {
-            attachment_id: fileInfo?.attachment_id || undefined,
-        });
-    };
+/* One person in the chart, with the people under them. */
+function ChartNode({
+    person,
+    childrenOf,
+    selectedId,
+    onSelect,
+    onAdd,
+    canAdd,
+}: {
+    person: Person;
+    childrenOf: (id: string) => Person[];
+    selectedId: string | null;
+    onSelect: (id: string) => void;
+    onAdd: (parent: Person) => void;
+    canAdd: boolean;
+}) {
+    const kids = childrenOf(person.id);
+    const on = person.id === selectedId;
+    const top = !person.parentId;
+    const size = top ? "h-16 w-16 text-xl" : "h-12 w-12 text-base";
+    const width = top ? "w-[200px] sm:w-[220px]" : "w-[150px] sm:w-[170px]";
 
     return (
-        <div className="md:col-span-1">
-            <ImageUploadField
-                id={`node-image-${node.id}`}
-                label="Profile Image"
-                value={node.attachment_id ? [node.attachment_id] : []}
-                onChange={handleChange}
-                category="profile"
-            />
-        </div>
-    );
-}
+        <div className="flex flex-col items-center">
+            <button
+                type="button"
+                onClick={() => onSelect(person.id)}
+                aria-pressed={on}
+                className={`${width} rounded-xl px-2.5 pb-5 pt-3.5 text-center transition ${
+                    on
+                        ? "border-2 border-[#8C6A0A] bg-[#FFFDF6] shadow-[0_4px_14px_rgba(140,106,10,.15)]"
+                        : person.isNew
+                          ? "border-[1.5px] border-dashed border-[#C9A227] bg-white"
+                          : "border border-[#E6E8EC] bg-white hover:border-[#D5D9DF]"
+                }`}
+            >
+                {person.photo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                        src={person.photo}
+                        alt=""
+                        className={`${size} mx-auto mb-2 rounded-full object-cover`}
+                    />
+                ) : (
+                    <span
+                        className={`${size} mx-auto mb-2 flex items-center justify-center rounded-full bg-[#FBF6E6] font-extrabold text-[#6B5108]`}
+                    >
+                        {person.isNew ? <Plus className="h-5 w-5" /> : initials(person.name)}
+                    </span>
+                )}
+                <span className="block text-sm font-extrabold text-[#0B2A40]">
+                    {person.name || "New person"}
+                </span>
+                <span className="block text-[13px] text-[#5B6672]">{person.title || "Title"}</span>
+            </button>
 
-function NodeDescription({ node, updateNode }: any) {
-    return (
-        <div className="md:col-span-2 space-y-2">
-            <Label>Full Description</Label>
-            <Textarea value={node.fullDescription} onChange={(e) => updateNode(node, { fullDescription: e.target.value })} className="min-h-[160px]" />
+            {!person.isNew && canAdd && (
+                <button
+                    type="button"
+                    onClick={() => onAdd(person)}
+                    aria-label={`Add someone under ${person.name}`}
+                    title={`Add someone under ${person.name}`}
+                    className="relative -mt-3.5 flex h-7 w-7 items-center justify-center rounded-full border-[1.5px] border-[#C9A227] bg-white text-[#8C6A0A] hover:bg-[#FBF6E6]"
+                >
+                    <Plus className="h-4 w-4" strokeWidth={2.6} />
+                </button>
+            )}
+
+            {kids.length > 0 && (
+                <>
+                    <div aria-hidden className="h-[18px] w-0.5 bg-[#D5D9DF]" />
+                    <div className="flex justify-center">
+                        {kids.map((k, i) => (
+                            <div key={k.id} className="flex flex-col items-center">
+                                <div aria-hidden className="flex w-full">
+                                    <div className={`h-[18px] flex-1 ${i > 0 ? "border-t-2 border-[#D5D9DF]" : ""}`} />
+                                    <div className="h-[18px] w-0.5 bg-[#D5D9DF]" />
+                                    <div
+                                        className={`h-[18px] flex-1 ${i < kids.length - 1 ? "border-t-2 border-[#D5D9DF]" : ""}`}
+                                    />
+                                </div>
+                                <div className="px-2">
+                                    <ChartNode
+                                        person={k}
+                                        childrenOf={childrenOf}
+                                        selectedId={selectedId}
+                                        onSelect={onSelect}
+                                        onAdd={onAdd}
+                                        canAdd={canAdd}
+                                    />
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </>
+            )}
         </div>
     );
 }

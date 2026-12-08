@@ -32,13 +32,14 @@ const prepareStrategyData = (sections = [], strategyId) => {
     });
 
     if (sec.type === "core_values" && Array.isArray(sec.core_values)) {
-      sec.core_values.forEach((value) => {
+      sec.core_values.forEach((value, index) => {
         coreValueRows.push({
           value_id: uuidv4(),
           section_id: sectionId,
           title: value.title,
-          attachment_id: value.attachment_id, // <--- required, must be provided
+          icon: value.icon || null, // Lucide icon name
           content: value.content || null,
+          sort_order: index,
         });
       });
     }
@@ -228,7 +229,10 @@ const getAllStrategies = async (req, res) => {
           ],
         },
       ],
-      order: [["created_at", "DESC"]],
+      order: [
+        ["created_at", "DESC"],
+        [{ model: StrategySection, as: "sections" }, { model: CoreValue, as: "core_values" }, "sort_order", "ASC"],
+      ],
     });
 
     return res.status(200).json({
@@ -279,6 +283,7 @@ const getStrategyById = async (req, res) => {
           ],
         },
       ],
+      order: [[{ model: StrategySection, as: "sections" }, { model: CoreValue, as: "core_values" }, "sort_order", "ASC"]],
     });
 
     if (!strategy) {

@@ -90,14 +90,10 @@ export default function CreateRole() {
     if (isEditMode && roleResponse && resourceGroups.length > 0) {
       const role = roleResponse;
 
-      // Normalize role_type to lowercase internal/external
-      const type =
-        role.role_type?.toLowerCase() === "external" ? "external" : "internal";
-
       // Set name and description
       setName(role.name || "");
       setDescription(role.description || "");
-      setRoleType(type);
+      setRoleType("internal"); // roles have no type column; every role is internal
 
       // Populate permission matrix with existing permissions
       if (role.rolePermissions && role.rolePermissions.length > 0) {

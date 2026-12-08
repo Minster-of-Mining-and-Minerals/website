@@ -1,3 +1,5 @@
+import type { AttachmentLike } from "@/utils/fileUrl";
+
 /* ================= STRATEGY ================= */
 
 export interface InvestigationStrategy {
@@ -11,6 +13,7 @@ export interface InvestigationStrategy {
     tags?: string[];
 
     attachment_id?: string | null;
+    attachment?: AttachmentLike | null;
     link?: string;
 
     bg_color?: string;

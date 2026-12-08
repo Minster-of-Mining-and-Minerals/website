@@ -7,7 +7,7 @@ import { Button } from "../../ui/button";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { usePathname } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, type Variants } from "framer-motion";
 import { useGetSlidersQuery } from "@/redux/api/sliderApi";
 import { getImageUrl } from "@/utils/fileUrl";
 import { HeroSectionSkeleton } from "@/components/skeletons";
@@ -35,7 +35,7 @@ type HeroButtonConfig = {
 const DEFAULT_PRIMARY_HREF = "/investigating-in-ethiopia";
 const DEFAULT_SECONDARY_HREF = "/services";
 
-const slideVariants = {
+const slideVariants: Variants = {
     initial: (direction: number) => ({
         x: direction > 0 ? "100%" : "-100%",
         opacity: 0,
@@ -62,7 +62,7 @@ const slideVariants = {
     }),
 };
 
-const textVariants = {
+const textVariants: Variants = {
     hidden: { opacity: 0, y: 30 },
     visible: (custom: number) => ({
         opacity: 1,

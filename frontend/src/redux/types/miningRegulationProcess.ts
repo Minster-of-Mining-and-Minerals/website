@@ -3,9 +3,12 @@
 export interface Attachment {
     attachment_id: string;
     file_name?: string;
+    file_path?: string;
+    file_path_thumb?: string | null;
+    file_path_medium?: string | null;
+    file_path_large?: string | null;
     file_url?: string;
     mime_type?: string;
-    file_size?: number;
 }
 
 export interface MiningFramework {

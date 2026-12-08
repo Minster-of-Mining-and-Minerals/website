@@ -5,6 +5,10 @@ import { useGetPetroleumRegulationProcessesQuery } from "@/redux/api/petroleumRe
 import { getFileUrl } from "@/utils/fileUrl";
 import { ResourcePageSkeleton } from "@/components/skeletons";
 
+type BulletPoint = string | { text?: string };
+type Step = { order?: number; description?: string };
+type Objective = { title?: string | null; description?: string };
+
 const PetroleumLegislationAndRegulationProcess = () => {
     const { data: processes, isLoading, error } = useGetPetroleumRegulationProcessesQuery({ published: true });
 
@@ -38,19 +42,19 @@ const PetroleumLegislationAndRegulationProcess = () => {
     const attachments = processData.attachments || [];
 
     // Helper function to render bullet points
-    const renderBulletPoints = (bulletPoints) => {
+    const renderBulletPoints = (bulletPoints?: BulletPoint[]) => {
         if (!bulletPoints || bulletPoints.length === 0) return null;
         return (
             <ul className="grid md:grid-cols-2 gap-y-2 gap-x-6 list-disc pl-5 text-gray-700">
                 {bulletPoints.map((point, index) => (
-                    <li key={index} className="pl-1">{point.text || point}</li>
+                    <li key={index} className="pl-1">{typeof point === "string" ? point : point.text}</li>
                 ))}
             </ul>
         );
     };
 
     // Helper function to render steps
-    const renderSteps = (steps) => {
+    const renderSteps = (steps?: Step[]) => {
         if (!steps || steps.length === 0) return null;
         return (
             <ul className="space-y-4">
@@ -67,7 +71,7 @@ const PetroleumLegislationAndRegulationProcess = () => {
     };
 
     // Helper function to render objectives
-    const renderObjectives = (objectives) => {
+    const renderObjectives = (objectives?: Objective[]) => {
         if (!objectives || objectives.length === 0) return null;
 
         // Check if objectives have both title and description (structured content)

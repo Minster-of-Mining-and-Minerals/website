@@ -9,7 +9,7 @@ type RelatedNewsItem = {
     id: string | number;
     title: string;
     description: string;
-    media: string;
+    media: { url: string; type: string } | null;
     date: string;
     category: string;
 };

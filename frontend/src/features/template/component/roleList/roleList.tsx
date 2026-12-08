@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Download, Plus, MoreHorizontal } from "lucide-react";
 
 import { useGetRolesQuery } from "@/redux/api/roleApi";
-import type { Role } from "@/redux/types/auth";
+import type { Role } from "@/redux/types/roles";
 import type { FilterField, ActionButton } from "@/types/tableLayout";
 import { useRouter } from "next/navigation";
 import { ComponentGuard } from "@/components/auth/ComponentGuard";

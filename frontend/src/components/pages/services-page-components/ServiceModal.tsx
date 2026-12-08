@@ -17,6 +17,11 @@ import {
 } from "@/redux/api/serviceApi";
 import { Service } from "@/redux/types/service";
 import { LucideIconPicker } from "@/components/common/LucideIconPicker";
+import * as LucideIcons from "lucide-react";
+import ServiceCard from "./ServiceCard";
+
+const iconFor = (name?: string) =>
+    (name && (LucideIcons as unknown as Record<string, LucideIcons.LucideIcon>)[name]) || LucideIcons.File;
 
 
 interface ServiceModalProps {
@@ -67,14 +72,15 @@ export default function ServiceModal({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[500px]">
+            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[900px]">
                 <DialogHeader>
                     <DialogTitle className="text-xl font-bold text-[#073954]">
                         {isEditing ? "Edit Service" : "Add Service"}
                     </DialogTitle>
                 </DialogHeader>
 
-                <div className="space-y-4 py-4">
+                <div className="grid gap-6 py-4 md:grid-cols-[1fr_380px]">
+                <div className="space-y-4">
                     {/* TITLE */}
                     <div className="space-y-2">
                         <Label>Title</Label>
@@ -120,6 +126,17 @@ export default function ServiceModal({
                         />
                     </div>
 
+                </div>
+
+                {/* Live preview, same card as the public Services page */}
+                <div className="rounded-xl bg-gray-50 p-4">
+                    <p className="mb-3 text-xs font-bold uppercase tracking-wide text-gray-500">Public preview</p>
+                    <ServiceCard
+                        title={currentService?.title || "Service title"}
+                        description={currentService?.content || "The description shows here."}
+                        icon={iconFor(currentService?.icon)}
+                    />
+                </div>
                 </div>
 
                 <DialogFooter>

@@ -123,15 +123,6 @@ export default function UserList() {
             ),
         },
         {
-            accessorKey: "userType",
-            header: "Type",
-            cell: ({ row }) => (
-                <span className="text-xs font-semibold text-gray-600 bg-gray-100 px-2 py-1 rounded-md">
-                    {row.original.userType?.name || "Standard"}
-                </span>
-            ),
-        },
-        {
             id: "roles",
             header: "Roles",
             cell: ({ row }) => {

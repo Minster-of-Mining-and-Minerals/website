@@ -1,7 +1,10 @@
+import type { AttachmentLike } from "@/utils/fileUrl";
+
 export interface BackgroundAttachment {
     background_attachment_id: string;
     background_id: string;
     attachment_id: string;
+    attachment?: AttachmentLike | null;
     created_at: string;
 }
 

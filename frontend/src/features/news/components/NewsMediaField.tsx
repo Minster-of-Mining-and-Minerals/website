@@ -57,7 +57,7 @@ export const toNewsMediaItem = (
 ): NewsMediaItem => ({
     attachment_id: attachment.attachment_id,
     file_name: attachment.file_name,
-    file_path: attachment.file_path,
+    file_path: attachment.file_path ?? undefined,
     previewUrl: getImageUrl(attachment, "large"),
     sourceUrl: attachment.file_path ? getFileUrl(attachment.file_path) : undefined,
     file_type: getMediaType(attachment.file_name, attachment.mime_type),
@@ -81,9 +81,19 @@ interface NewsMediaFieldProps {
     items: NewsMediaItem[];
     onChange: (items: NewsMediaItem[]) => void;
     label?: string;
+    /** id of the file input; must be unique on the page. */
+    inputId?: string;
+    /** Where the cover appears, for the hint under the images. */
+    coverNote?: string;
 }
 
-export function NewsMediaField({ items, onChange, label = "Media (Images & Videos)" }: NewsMediaFieldProps) {
+export function NewsMediaField({
+    items,
+    onChange,
+    label = "Media (Images & Videos)",
+    inputId = "news-media",
+    coverNote = "news cards and the home page",
+}: NewsMediaFieldProps) {
     const [uploadAttachments] = useUploadAttachmentsMutation();
     const [deleteAttachment] = useDeleteAttachmentMutation();
 
@@ -229,7 +239,7 @@ export function NewsMediaField({ items, onChange, label = "Media (Images & Video
     return (
         <div className="space-y-2">
             <div className="flex items-baseline justify-between gap-2">
-                <label htmlFor="news-media" className="block text-sm font-medium">
+                <label htmlFor={inputId} className="block text-sm font-medium">
                     {label}
                 </label>
                 <span className="text-xs text-gray-500">Images are cropped to 16:9</span>
@@ -237,7 +247,7 @@ export function NewsMediaField({ items, onChange, label = "Media (Images & Video
 
             <div className="relative flex flex-col items-center justify-center rounded-md border border-dashed border-[#B1C9E3] p-3 hover:bg-gray-50">
                 <input
-                    id="news-media"
+                    id={inputId}
                     type="file"
                     accept="image/*,video/*"
                     multiple
@@ -337,8 +347,8 @@ export function NewsMediaField({ items, onChange, label = "Media (Images & Video
                         })}
                     </div>
                     <p className="text-xs text-gray-500">
-                        The <Star className="inline h-3 w-3 fill-amber-500 text-amber-500" /> cover is shown on news cards
-                        and the home page. Without a choice, the first image is used.
+                        The <Star className="inline h-3 w-3 fill-amber-500 text-amber-500" /> cover is shown on {coverNote}.
+                        Without a choice, the first image is used.
                     </p>
                 </>
             )}

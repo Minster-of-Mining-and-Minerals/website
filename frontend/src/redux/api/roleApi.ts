@@ -1,6 +1,5 @@
 import { baseApi } from "../baseApi";
-import { Role } from "../types/auth";
-import { CreateRolePayload, UpdateRolePayload } from "../types/roles";
+import { Role, CreateRolePayload, UpdateRolePayload } from "../types/roles";
 
 export const roleApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({

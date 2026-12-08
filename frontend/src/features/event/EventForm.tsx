@@ -11,13 +11,15 @@ import { toast } from "sonner";
 import { XIcon, FileIcon, ChevronDown, Calendar as CalendarIcon, MapPin, Globe } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { getFileUrl, getImageUrl } from "@/utils/fileUrl";
 import "quill/dist/quill.snow.css";
-import { EditFileUpload } from "@/components/common/EditFileUpload";
-import Quill from 'quill';
+import {
+    NewsMediaField,
+    getCoverId,
+    toNewsMediaItem,
+    type NewsMediaItem,
+} from "@/features/news/components/NewsMediaField";
 import { useGetEventCategoriesQuery } from "@/redux/api/eventCategoryApi";
 import { CreateEventPayload, UpdateEventPayload, Event } from "@/redux/types/event";
-import { UploadedFileInfo } from "@/components/common/FileUpplaodFiled";
 import {
     fromDatetimeLocalInput,
     toDatetimeLocalInput,
@@ -34,14 +36,6 @@ interface EventFormProps {
     isLoading?: boolean;
     title: string;
 }
-
-const getFileType = (fileName: string): 'image' | 'video' | 'pdf' | 'document' => {
-    const extension = fileName.split('.').pop()?.toLowerCase() || '';
-    if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp'].includes(extension)) return 'image';
-    if (['mp4', 'mov', 'avi', 'mkv', 'webm', 'flv', 'wmv', 'm4v', '3gp'].includes(extension)) return 'video';
-    if (extension === 'pdf') return 'pdf';
-    return 'document';
-};
 
 export default function EventForm({ initialData, onSubmit, isLoading: isSubmitting, title: pageTitle }: EventFormProps) {
     const router = useRouter();
@@ -61,9 +55,8 @@ export default function EventForm({ initialData, onSubmit, isLoading: isSubmitti
     const [isContentLoaded, setIsContentLoaded] = useState(false);
 
     // Media states
-    const [attachments, setAttachments] = useState<{ attachment_id: string; category: string }[]>([]);
-    const [headlineFiles, setHeadlineFiles] = useState<UploadedFileInfo[]>([]);
-    const [footerFiles, setFooterFiles] = useState<UploadedFileInfo[]>([]);
+    // Images are cropped to 16:9; one of them can be starred as the cover.
+    const [media, setMedia] = useState<NewsMediaItem[]>([]);
 
     // Category state - single selection
     const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
@@ -84,76 +77,57 @@ export default function EventForm({ initialData, onSubmit, isLoading: isSubmitti
             setPublishStart(toDatetimeLocalInput(initialData.publish_start));
             setPublishEnd(toDatetimeLocalInput(initialData.publish_end));
 
-            // Handle content
-            if (initialData.content) {
-                let htmlValue = "";
-                if (typeof initialData.content === "string") {
-                    if (initialData.content.trim().startsWith("{") && initialData.content.includes('"ops"')) {
-                        try {
-                            const delta = JSON.parse(initialData.content);
-                            const tempCont = document.createElement('div');
-                            const quill = new Quill(tempCont);
-                            quill.setContents(delta);
-                            htmlValue = tempCont.querySelector('.ql-editor')?.innerHTML || '';
-                        } catch {
-                            htmlValue = initialData.content;
-                        }
-                    } else {
-                        htmlValue = initialData.content;
-                    }
-                } else if (typeof initialData.content === "object" && initialData.content.ops) {
-                    try {
-                        const tempCont = document.createElement('div');
-                        const quill = new Quill(tempCont);
-                        quill.setContents(initialData.content);
-                        htmlValue = tempCont.querySelector('.ql-editor')?.innerHTML || '';
-                    } catch {
-                        htmlValue = JSON.stringify(initialData.content);
-                    }
+            // Handle content (saved as HTML or as a Quill delta)
+            const raw = initialData.content;
+            let delta: any = null;
+            if (typeof raw === "string" && raw.trim().startsWith("{") && raw.includes('"ops"')) {
+                try {
+                    delta = JSON.parse(raw);
+                } catch {
+                    delta = null; // not JSON: treat it as HTML
                 }
-                setContentHtml(htmlValue);
+            } else if (raw && typeof raw === "object" && (raw as any).ops) {
+                delta = raw;
             }
-            setIsContentLoaded(true);
+            if (delta) {
+                // Quill touches `document`, so it is loaded only in the browser.
+                import("quill")
+                    .then(({ default: Quill }) => {
+                        const tempCont = document.createElement("div");
+                        new Quill(tempCont).setContents(delta);
+                        setContentHtml(tempCont.querySelector(".ql-editor")?.innerHTML || "");
+                    })
+                    .catch(() => setContentHtml(typeof raw === "string" ? raw : JSON.stringify(raw)))
+                    .finally(() => setIsContentLoaded(true));
+            } else {
+                if (raw) setContentHtml(typeof raw === "string" ? raw : "");
+                setIsContentLoaded(true);
+            }
 
-            // Category - handle both old link structure and new direct field
+            // Category
             if (initialData.event_category_id) {
                 setSelectedCategoryId(initialData.event_category_id);
-            } else if (initialData.category_links && initialData.category_links.length > 0) {
-                setSelectedCategoryId(initialData.category_links[0].event_category_id);
             }
 
             // Attachments
             if (initialData.attachments) {
-                const mappedHeadline: UploadedFileInfo[] = [];
-                const mappedFooter: UploadedFileInfo[] = [];
-
-                initialData.attachments.forEach(att => {
-                    const info = att.attachment;
-                    if (!info) return;
-
-                    const file: UploadedFileInfo = {
-                        attachment_id: info.attachment_id,
-                        file_name: info.file_name,
-                        file_path: info.file_path,
-                        previewUrl: getImageUrl(info, "large"),
-                        category: "headline",
-                        isBlob: false,
-                        file_type: getFileType(info.file_name)
-                    };
-                    mappedHeadline.push(file);
-                });
-                setHeadlineFiles(mappedHeadline);
-                setAttachments(initialData.attachments.map(a => ({ attachment_id: a.attachment_id, category: "headline" })));
+                setMedia(
+                    initialData.attachments
+                        .filter((a) => a.attachment)
+                        .map((a) => toNewsMediaItem(a.attachment, !!a.is_cover))
+                );
             }
         } else {
             setIsContentLoaded(true);
         }
     }, [initialData]);
 
-    // Reset currentMediaIndex when headlineFiles change
-    useEffect(() => {
-        setCurrentMediaIndex(0);
-    }, [headlineFiles.length]);
+    // The preview opens on the cover, then shows the rest in order.
+    const coverId = getCoverId(media);
+    const previewItems = [
+        ...media.filter((m) => m.attachment_id === coverId),
+        ...media.filter((m) => m.attachment_id !== coverId && (m.file_type === "image" || m.file_type === "video")),
+    ];
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -182,7 +156,7 @@ export default function EventForm({ initialData, onSubmit, isLoading: isSubmitti
             publish_start: fromDatetimeLocalInput(publishStart),
             publish_end: fromDatetimeLocalInput(publishEnd),
             content: contentHtml,
-            attachments: attachments.map(a => a.attachment_id),
+            attachments: media.map((m) => ({ attachment_id: m.attachment_id, is_cover: m.attachment_id === coverId })),
             event_category_id: selectedCategoryId,
         };
 
@@ -209,7 +183,8 @@ export default function EventForm({ initialData, onSubmit, isLoading: isSubmitti
         (c) => c.event_category_id === selectedCategoryId
     );
 
-    const currentMedia = headlineFiles.length > 0 ? headlineFiles[currentMediaIndex] : null;
+    const safeIndex = currentMediaIndex < previewItems.length ? currentMediaIndex : 0;
+    const currentMedia = previewItems[safeIndex] ?? null;
 
     return (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -401,17 +376,12 @@ export default function EventForm({ initialData, onSubmit, isLoading: isSubmitti
                     </div>
 
                     <div className="space-y-2">
-                        <Label>Event Media</Label>
-                        <EditFileUpload
-                            id="event-media"
-                            accept="image/*"
-                            multiple
-                            value={attachments.map(a => a.attachment_id)}
-                            onChange={(ids, files) => {
-                                setAttachments(ids.map(id => ({ attachment_id: id, category: "headline" })));
-                                if (files) setHeadlineFiles(files);
-                            }}
-                            showPreview
+                        <NewsMediaField
+                            items={media}
+                            onChange={setMedia}
+                            label="Event Media (Images & Videos)"
+                            inputId="event-media"
+                            coverNote="event cards, the events page and the home page"
                         />
                     </div>
 
@@ -454,38 +424,38 @@ export default function EventForm({ initialData, onSubmit, isLoading: isSubmitti
                     <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-6">Live Preview</h2>
                     <div className="bg-white rounded-xl shadow-md overflow-hidden border">
                         <div className="relative group">
-                            {headlineFiles.length > 0 && currentMedia ? (
+                            {currentMedia ? (
                                 <>
                                     {currentMedia.file_type === 'video' ? (
-                                        <video src={currentMedia.previewUrl} className="w-full h-48 object-cover rounded-md bg-black" controls />
+                                        <video src={currentMedia.previewUrl} className="aspect-video w-full rounded-md bg-black object-contain" controls />
                                     ) : (
-                                        <img src={currentMedia.previewUrl} className="w-full h-48 object-cover rounded-md" alt="Preview" />
+                                        <img src={currentMedia.previewUrl} className="aspect-video w-full rounded-md object-cover" alt="Preview" />
                                     )}
                                     
-                                    {headlineFiles.length > 1 && (
+                                    {previewItems.length > 1 && (
                                         <>
                                             <button
                                                 type="button"
-                                                onClick={() => setCurrentMediaIndex(prev => prev === 0 ? headlineFiles.length - 1 : prev - 1)}
+                                                onClick={() => setCurrentMediaIndex(safeIndex === 0 ? previewItems.length - 1 : safeIndex - 1)}
                                                 className="absolute left-2 top-1/2 -translate-y-1/2 p-1 rounded-full bg-black/50 text-white hover:bg-black/70 opacity-0 group-hover:opacity-100 transition-opacity"
                                             >
                                                 <XIcon className="h-4 w-4 rotate-90" />
                                             </button>
                                             <button
                                                 type="button"
-                                                onClick={() => setCurrentMediaIndex(prev => prev === headlineFiles.length - 1 ? 0 : prev + 1)}
+                                                onClick={() => setCurrentMediaIndex(safeIndex === previewItems.length - 1 ? 0 : safeIndex + 1)}
                                                 className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full bg-black/50 text-white hover:bg-black/70 opacity-0 group-hover:opacity-100 transition-opacity"
                                             >
                                                 <XIcon className="h-4 w-4 -rotate-90" />
                                             </button>
                                             <div className="absolute bottom-2 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-black/50 text-white text-[10px]">
-                                                {currentMediaIndex + 1} / {headlineFiles.length}
+                                                {safeIndex + 1} / {previewItems.length}
                                             </div>
                                         </>
                                     )}
                                 </>
                             ) : (
-                                <div className="w-full h-48 bg-gray-200 flex items-center justify-center text-gray-400 rounded-md">
+                                <div className="aspect-video w-full bg-gray-200 flex items-center justify-center text-gray-400 rounded-md">
                                     <ImageIcon size={48} />
                                 </div>
                             )}

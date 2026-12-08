@@ -1,17 +1,16 @@
 // hooks/usePermissions.ts
 import { useSession } from "next-auth/react";
-import { PermissionKey, hasPermission, normalizePermissions } from "@/lib/permissions";
+import { PermissionKey, hasPermission } from "@/lib/permissions";
 import { useGetUserRolesAndPermissionsQuery } from "@/redux/api/userApi";
 
 export function usePermissions() {
   const { status } = useSession();
-  const { data: generatedPermissions = [], isLoading: isPermissionsLoading } =
+  const { data: generatedPermissions, isLoading: isPermissionsLoading } =
     useGetUserRolesAndPermissionsQuery(undefined, {
       skip: status !== "authenticated",
     });
 
-  const userPermissions = generatedPermissions?.permissions;
-  console.log("userPermissions: ", userPermissions)
+  const userPermissions = generatedPermissions?.permissions ?? [];
 
   const checkPermission = (required: {
     anyPermissions?: PermissionKey[];

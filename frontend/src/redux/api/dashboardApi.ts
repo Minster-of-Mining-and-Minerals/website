@@ -1,50 +1,53 @@
 import { baseApi } from "../baseApi";
 
-export interface DashboardSummary {
-  totalUsers: number;
-  activeRoles: number;
-  totalLogs: number;
-  totalMessages: number;
-  totalNews: number;
-}
+/* ---------- Dashboard overview (GET /dashboard-analytics/overview) ---------- */
 
-export interface TimeSeriesData {
-  date: string;
-  actions?: number;
-  messages?: number;
+export type DashboardRange = 7 | 30 | 90;
+export interface Trend {
+  value: number;
+  /** % change against the previous period; null when there is nothing to compare. */
+  change: number | null;
 }
-
-export interface DistributionData {
-  action?: string;
-  role?: string;
-  count: number;
-}
-
-export interface NewsInteractionData {
-  title: string;
-  views: number;
-  reactions: number;
-}
-
-export interface DashboardAnalyticsResponse {
-  success: boolean;
-  data: {
-    summary: DashboardSummary;
-    logsOverTime: TimeSeriesData[];
-    contactsOverTime: TimeSeriesData[];
-    actionsBreakdown: DistributionData[];
-    rolesDistribution: DistributionData[];
-    newsInteractions: NewsInteractionData[];
+export interface DashboardOverview {
+  range: DashboardRange;
+  attention: {
+    pendingComments: number;
+    messagesThisWeek: number;
+    draftCount: number;
+    scheduledCount: number;
+    nextScheduledAt: string | null;
+    closingSoon: number;
   };
+  performance: {
+    readers: Trend;
+    likes: number;
+    comments: number;
+    published: number;
+    readersPerDay: { date: string; readers: number }[];
+    topArticles: {
+      news_id: string;
+      title: string;
+      cover: { file_path: string; file_path_thumb?: string | null; file_path_medium?: string | null; mime_type?: string | null } | null;
+      readers: number;
+      likes: number;
+      dislikes: number;
+      comments: number;
+    }[];
+  };
+  events: { id: string; title: string; start: string; location: string | null; category: string | null }[];
+  /** Only for users who can see the user list. */
+  users: { active: number; inactive: number } | null;
 }
 
 export const dashboardApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    getDashboardAnalytics: builder.query<DashboardAnalyticsResponse, void>({
-      query: () => "/dashboard-analytics",
-      providesTags: ["AuditLogs", "User", "Message", "News"],
+    getDashboardOverview: builder.query<DashboardOverview, DashboardRange>({
+      query: (range) => `/dashboard-analytics/overview?range=${range}`,
+      transformResponse: (res: { data: DashboardOverview }) => res.data,
+      providesTags: ["AuditLogs", "User", "Message", "News", "Event", "Tender", "Vacancy"],
+      keepUnusedDataFor: 60,
     }),
   }),
 });
 
-export const { useGetDashboardAnalyticsQuery } = dashboardApi;
+export const { useGetDashboardOverviewQuery } = dashboardApi;

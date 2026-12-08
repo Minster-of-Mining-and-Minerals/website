@@ -11,6 +11,29 @@ const { v4: uuidv4, validate: isUuid } = require("uuid");
 const { Op } = require("sequelize");
 const { getRelatedEvents } = require("../../utils/relatedEvents");
 
+/**
+ * Turns the attachments sent by the admin into event_attachments rows.
+ * Accepts plain ids (older clients) or { attachment_id, is_cover } objects.
+ * Keeps their order and allows at most one cover.
+ */
+const toEventAttachmentRows = (list, eventId) => {
+  const items = list
+    .map((a) => (typeof a === "string" ? { attachment_id: a } : a))
+    .filter((a) => a && a.attachment_id);
+  const coverIndex = items.findIndex((a) => a.is_cover);
+  return items.map((a, i) => ({
+    event_attachment_id: uuidv4(),
+    event_id: eventId,
+    attachment_id: a.attachment_id,
+    is_cover: i === coverIndex,
+    sort_order: i,
+    created_at: new Date(),
+  }));
+};
+
+/** Event media in the order the admin arranged it. */
+const ATTACHMENT_ORDER = [{ model: EventAttachment, as: "attachments" }, "sort_order", "ASC"];
+
 // ============================================
 // HELPER: AUTO STATUS LOGIC
 // ============================================
@@ -94,12 +117,7 @@ const createEvent = async (req, res) => {
 
     // ================= ATTACHMENTS =================
     if (Array.isArray(attachments)) {
-      const rows = attachments.map((attachment_id) => ({
-        event_attachment_id: uuidv4(),
-        event_id: event.event_id,
-        attachment_id,
-        created_at: new Date(),
-      }));
+      const rows = toEventAttachmentRows(attachments, event.event_id);
 
       await EventAttachment.bulkCreate(rows, { transaction: t });
     }
@@ -122,6 +140,7 @@ const createEvent = async (req, res) => {
           include: [{ model: Attachment, as: "attachment" }],
         },
       ],
+      order: [ATTACHMENT_ORDER],
     });
 
     const computed_status = resolveEventStatus(fullEvent);
@@ -190,7 +209,7 @@ const getAllEvents = async (req, res) => {
           as: "category",
         },
       ],
-      order: [["created_at", "DESC"]],
+      order: [["created_at", "DESC"], ATTACHMENT_ORDER],
     });
 
     // 🔥 Apply dynamic status update
@@ -236,6 +255,7 @@ const getEventById = async (req, res) => {
           as: "category",
         },
       ],
+      order: [ATTACHMENT_ORDER],
     });
 
     if (!event) {
@@ -297,11 +317,7 @@ const updateEvent = async (req, res) => {
         transaction: t,
       });
 
-      const rows = finalAttachmentIds.map((attachment_id) => ({
-        event_attachment_id: uuidv4(),
-        event_id: id,
-        attachment_id,
-      }));
+      const rows = toEventAttachmentRows(finalAttachmentIds, id);
 
       await EventAttachment.bulkCreate(rows, { transaction: t });
     }
@@ -324,6 +340,7 @@ const updateEvent = async (req, res) => {
           include: [{ model: Attachment, as: "attachment" }],
         },
       ],
+      order: [ATTACHMENT_ORDER],
     });
 
     const computed_status = resolveEventStatus(fullEvent);

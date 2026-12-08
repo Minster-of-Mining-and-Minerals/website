@@ -25,6 +25,7 @@ export default function PetroleumApplicationProcess() {
     }, [data]);
 
     const process_blocks = publishedProcess?.process_blocks ?? [];
+    const mapAttachment = process_blocks[0]?.attachments?.[0]?.attachment;
     const process_steps = publishedProcess?.process_steps ?? [];
 
     const validContentSteps = useMemo(() => {
@@ -58,13 +59,10 @@ export default function PetroleumApplicationProcess() {
             </div>
 
             {/* MAP */}
-            {process_blocks?.[0]?.attachments?.length > 0 && (
+            {mapAttachment && (
                 <div className="relative w-full h-[450px] rounded-xl overflow-hidden shadow-md border border-gray-100">
                     <img
-                        src={getImageUrl(
-                            process_blocks[0].attachments[0].attachment,
-                            "large"
-                        )}
+                        src={getImageUrl(mapAttachment, "large")}
                         alt="Map"
                         className="w-full h-full object-cover mt-0 bg-white"
                     />
@@ -119,13 +117,13 @@ export default function PetroleumApplicationProcess() {
                                     <p className="text-gray-600 mb-6">{process.description}</p>
                                 )}
 
-                                {process.steps?.length > 0 && (
+                                {!!process.steps?.length && (
                                     <div className="relative">
                                         {/* Center line - hidden on mobile */}
                                         <div className="hidden md:block absolute left-1/2 -translate-x-1/2 w-0.5 h-full bg-blue-200"></div>
 
                                         <div className="relative space-y-8">
-                                            {process.steps.map((step, sIndex) => (
+                                            {(process.steps ?? []).map((step, sIndex) => (
                                                 <div
                                                     key={step.step_id}
                                                     className={`relative flex flex-col md:flex-row ${sIndex % 2 === 0 ? "md:flex-row" : "md:flex-row-reverse"

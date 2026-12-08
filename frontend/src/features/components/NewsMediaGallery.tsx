@@ -5,13 +5,15 @@ import { useReactToNewsMutation } from '@/redux/api/newsApi';
 import { toast } from 'sonner';
 import { ThumbsUp, ThumbsDown, Share2 } from 'lucide-react';
 
+/** A news or event attachment link (events have no category). */
 interface Attachment {
-    category: string;
-    attachment: {
+    category?: string;
+    is_cover?: boolean;
+    attachment?: {
         attachment_id: string;
         file_name: string;
         file_path: string;
-    };
+    } | null;
 }
 
 interface NewsMediaGalleryProps {
@@ -233,7 +235,7 @@ const NewsMediaGallery: React.FC<NewsMediaGalleryProps> = ({
                 <div className="flex gap-2 overflow-x-auto p-3">
                     {headlineMedia.map((media, idx) => (
                         <button
-                            key={media.id}
+                            key={`${idx}-${media.url}`}
                             onClick={() => setActiveIndex(idx)}
                             className={`flex-shrink-0 aspect-video w-28 rounded-lg overflow-hidden border-2 transition-all ${idx === activeIndex
                                 ? 'border-golden-dark scale-105'

@@ -21,6 +21,7 @@ export const TableLayout: React.FC<PageLayoutProps> = ({
   viewModeOptions = ["table", "card"], // added prop for view toggle
   viewMode = "table",
   onViewModeChange,
+  isLoading = false,
 }) => {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -43,14 +44,14 @@ export const TableLayout: React.FC<PageLayoutProps> = ({
     if (!action.permissions || action.permissions.length === 0) {
       return true; // no permission required
     }
-    return hasAnyPermission(userPermissions, action.permissions as any);
+    return hasAnyPermission(userPermissions, action.permissions);
   });
 
   const filteredSideActions = sideActions.filter((action) => {
     if (!action.permissions || action.permissions.length === 0) {
       return true; // no permission required
     }
-    return hasAnyPermission(userPermissions, action.permissions as any);
+    return hasAnyPermission(userPermissions, action.permissions);
   });
 
   return (
@@ -153,7 +154,15 @@ export const TableLayout: React.FC<PageLayoutProps> = ({
         </div>
 
         {/* Main Content */}
-        <div className="bg-white">{children}</div>
+        <div className="bg-white">
+          {isLoading ? (
+            <div className="flex justify-center py-16" role="status" aria-label="Loading">
+              <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#8C6A0A] border-t-transparent" />
+            </div>
+          ) : (
+            children
+          )}
+        </div>
       </div>
     </div>
   );

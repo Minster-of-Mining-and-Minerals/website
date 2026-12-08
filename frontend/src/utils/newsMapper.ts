@@ -1,5 +1,5 @@
 // utils/newsMapper.ts
-import { getImageUrl } from "./fileUrl";
+import { getImageUrl, type AttachmentLike } from "./fileUrl";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_BASE;
 export const extractExcerpt = (content: any, maxLength = 160) => {
@@ -106,3 +106,16 @@ export const extractTags = (tagLinks: any[]) =>
 
 export const calculateReadingTime = (text: string) =>
     Math.max(1, Math.ceil(text.split(" ").length / 200));
+/**
+ * The attachment to show on a card: the one marked as cover, else the first
+ * image. Returns the attachment row (with `.attachment`), or null.
+ */
+export function getCoverAttachment<T extends { is_cover?: boolean; attachment?: AttachmentLike | null }>(
+    attachments: T[] | null | undefined
+): T | null {
+    const withFile = (attachments ?? []).filter((a) => a?.attachment?.file_path);
+    const isImage = (a: T) =>
+        a.attachment?.mime_type?.startsWith("image/") ||
+        /\.(jpe?g|png|gif|webp|svg|bmp|avif)$/i.test(a.attachment?.file_path ?? "");
+    return withFile.find((a) => a.is_cover && isImage(a)) ?? withFile.find(isImage) ?? null;
+}

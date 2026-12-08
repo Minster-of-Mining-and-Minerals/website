@@ -8,14 +8,6 @@ import { ResourcePageSkeleton } from "@/components/skeletons";
 import { useTranslations } from "next-intl";
 
 // Helper function for formatting bytes
-const formatBytes = (bytes: number, decimals = 2) => {
-    if (bytes === 0) return '0 Bytes';
-    const k = 1024;
-    const dm = decimals < 0 ? 0 : decimals;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
-};
 
 const DynamicIcon = ({ name, className }: { name: string; className?: string }) => {
     const IconComponent = (LucideIcons as any)[name];
@@ -266,6 +258,7 @@ const MiningLegislationAndRegulationProcess = () => {
                                                     const filePath =
                                                         attachment?.attachment?.file_path ||
                                                         attachment?.attachment?.file_url;
+                                                    const ext = (attachment.attachment?.file_name || filePath || "").split(".").pop();
                                                     return (
                                                         <a
                                                             key={attachment.mining_guideline_attachment_id || idx}
@@ -276,20 +269,11 @@ const MiningLegislationAndRegulationProcess = () => {
                                                         >
                                                             <div className="space-y-1 flex-1">
                                                                 <span className="text-sm font-semibold text-gray-800 group-hover:text-golden-dark transition-colors block">
-                                                                    {attachment.title || attachment.label}
+                                                                    {attachment.label}
                                                                 </span>
-                                                                <div className="flex flex-wrap gap-2 items-center">
-                                                                    {attachment.file_type && (
-                                                                        <span className="text-[10px] text-gray-400 uppercase font-bold">
-                                                                            {attachment.file_type}
-                                                                        </span>
-                                                                    )}
-                                                                    {attachment.file_size && (
-                                                                        <span className="text-[10px] text-gray-400">
-                                                                            • {formatBytes(attachment.file_size)}
-                                                                        </span>
-                                                                    )}
-                                                                </div>
+                                                                {ext && (
+                                                                    <span className="text-[10px] text-gray-400 uppercase font-bold">{ext}</span>
+                                                                )}
                                                             </div>
                                                             <div className="flex-shrink-0 ml-3 p-2 rounded-lg bg-gray-100 group-hover:bg-golden-dark text-gray-500 group-hover:text-white transition-all duration-300">
                                                                 <Download className="w-4 h-4" />

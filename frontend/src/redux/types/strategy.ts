@@ -1,4 +1,5 @@
 // types/strategy.ts
+import type { AttachmentLike } from "@/utils/fileUrl";
 
 export interface CoreValue {
   value_id?: string; // optional for creation
@@ -15,6 +16,8 @@ export interface StrategySection {
   title: string;
   icon?: string | null;
   content?: string | null;
+  attachment_id?: string | null;
+  attachment?: AttachmentLike | null;
   core_values?: CoreValue[]; // only used if type === "core_values"
 }
 
